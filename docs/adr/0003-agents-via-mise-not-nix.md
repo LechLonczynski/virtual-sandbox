@@ -1,0 +1,3 @@
+# Agent harnesses installed via mise, not Nix
+
+In an otherwise Nix-defined system, agent harnesses such as Claude Code are installed by mise at runtime, not pinned as Nix packages. The agents release far faster than nixpkgs follows, and staying current matters more than reproducibility for them. Base generates the guest's global mise config listing Claude Code, and a Sandbox can add more agents. Because the root filesystem is wiped on every boot, installs are kept on a per-Sandbox Tool Cache so they are not downloaded again each time. The Tool Cache never holds credentials and can always be deleted.
