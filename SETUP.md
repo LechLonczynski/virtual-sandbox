@@ -230,7 +230,13 @@ nix build --no-link --print-out-paths nixpkgs#legacyPackages.x86_64-linux.hello
 
 ### 5.5 Remove the builder
 
-Add `nix-rosetta-builder.enable = false;` to the module list in `flake.nix`, then run:
+In `flake.nix`, replace the `{ nix-rosetta-builder.onDemand = true; }` line with:
+
+```nix
+{ nix-rosetta-builder.onDemand = true; nix-rosetta-builder.enable = false; }
+```
+
+Then run:
 
 ```sh
 sudo -H darwin-rebuild switch --flake .#<hostname>
