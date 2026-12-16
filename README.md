@@ -8,6 +8,7 @@ The domain terms (Client, Sandbox, Base, Target, Workspace, Tool Cache, Bootstra
 
 ## Documentation
 
+- [Mac setup](SETUP.md): step-by-step setup of the Mac, from Rosetta to the final checklist.
 - [Prerequisites](docs/prerequisites.md): what must be installed on the Mac.
 - [Tailnet policy](docs/tailnet-policy.md): the Tailscale ACL and SSH rules for `tag:sandbox`, and how to create the Bootstrap Secret.
 - [Security](docs/security.md): threat model, accepted risks.

@@ -1,6 +1,6 @@
 # Prerequisites
 
-Phase 1 runs Sandboxes as aarch64-linux microVMs on an Apple Silicon Mac. Install the following on the Mac before running `mise run up`.
+Phase 1 runs Sandboxes as aarch64-linux microVMs on an Apple Silicon Mac. Install the following on the Mac before running `mise run up`. For step-by-step instructions, see [SETUP.md](../SETUP.md).
 
 ## Hardware and OS
 
