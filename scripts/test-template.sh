@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO=$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+cp -R "$REPO/templates/client/." "$tmp/"
+cd "$tmp"
+git init -q
+git add -A
+nix flake lock --allow-dirty-locks --override-input virtual-sandbox "git+file://$REPO"
+nix eval --json .#sandboxes.example
+nix build --dry-run .#packages.aarch64-darwin.example-microvm

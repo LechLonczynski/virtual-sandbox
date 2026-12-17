@@ -1,0 +1,6 @@
+[providers.onepassword]
+type = "1password"
+
+[secrets.TAILSCALE_AUTH_KEY]
+provider = "onepassword"
+value = "op://VAULT/ITEM/credential"

@@ -41,6 +41,14 @@
         inherit self nixpkgs microvm;
       };
 
+      templates = {
+        client = {
+          path = ./templates/client;
+          description = "Private Client repository with Sandbox definitions";
+        };
+        default = self.templates.client;
+      };
+
       formatter.aarch64-darwin = nixpkgs.legacyPackages.aarch64-darwin.nixfmt-rfc-style;
 
       checks = nixpkgs.lib.recursiveUpdate (import ./checks/base.nix {
