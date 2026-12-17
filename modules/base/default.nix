@@ -6,6 +6,7 @@ in
   imports = [
     ./options.nix
     ./mise.nix
+    ./tailscale.nix
   ];
 
   users.mutableUsers = false;
