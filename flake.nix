@@ -16,9 +16,19 @@
   };
 
   outputs =
-    { self, nixpkgs, ... }:
     {
-      nixosModules.base = ./modules/base/default.nix;
+      self,
+      nixpkgs,
+      rex,
+      ...
+    }:
+    {
+      nixosModules.base = {
+        imports = [
+          ./modules/base/default.nix
+          rex.nixosModules.default
+        ];
+      };
 
       formatter.aarch64-darwin = nixpkgs.legacyPackages.aarch64-darwin.nixfmt-rfc-style;
 

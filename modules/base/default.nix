@@ -7,6 +7,7 @@ in
     ./options.nix
     ./mise.nix
     ./tailscale.nix
+    ./rex.nix
   ];
 
   users.mutableUsers = false;
