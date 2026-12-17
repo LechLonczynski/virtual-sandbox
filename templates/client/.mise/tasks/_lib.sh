@@ -46,7 +46,7 @@ vfkit_pid_alive() {
 	[[ $pid =~ ^[0-9]+$ ]] || return 1
 	kill -0 "$pid" 2>/dev/null || return 1
 	comm=$(ps -p "$pid" -o comm= 2>/dev/null || true)
-	[[ $comm == *vfkit* ]] || return 1
+	[[ $comm == "microvm@sandbox-$1" || $comm == *vfkit* ]] || return 1
 	printf '%s\n' "$pid"
 }
 
