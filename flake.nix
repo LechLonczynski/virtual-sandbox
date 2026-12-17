@@ -19,22 +19,33 @@
     {
       self,
       nixpkgs,
+      microvm,
       rex,
       ...
     }:
     {
-      nixosModules.base = {
-        imports = [
-          ./modules/base/default.nix
-          rex.nixosModules.default
-        ];
+      nixosModules = {
+        base = {
+          imports = [
+            ./modules/base/default.nix
+            rex.nixosModules.default
+          ];
+        };
+
+        target-microvm = import ./modules/targets/microvm {
+          inherit microvm nixpkgs;
+        };
+      };
+
+      lib = import ./lib {
+        inherit self nixpkgs microvm;
       };
 
       formatter.aarch64-darwin = nixpkgs.legacyPackages.aarch64-darwin.nixfmt-rfc-style;
 
-      checks = import ./checks/base.nix {
+      checks = nixpkgs.lib.recursiveUpdate (import ./checks/base.nix {
         inherit nixpkgs;
         base = self.nixosModules.base;
-      };
+      }) (import ./checks/microvm.nix { inherit self nixpkgs; });
     };
 }
