@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#MISE description="Stop a Sandbox target and delete its local state"
+#USAGE arg "<sandbox>"
+#USAGE arg "<target>"
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR source=_lib.sh
+source "$(dirname "$0")/_lib.sh"
+
+sandbox=${usage_sandbox:-${1:-}}
+target=${usage_target:-${2:-}}
+[[ -n $sandbox && -n $target ]] || die "usage: mise run destroy <sandbox> <target>"
+check_sandbox "$sandbox"
+check_target "$target"
+
+"$(dirname "$0")/down" "$sandbox" "$target"
+
+STATE=$(state_dir "$sandbox")
+case $STATE in
+"$(state_root)"/?*) ;;
+*) die "refusing to remove unexpected state dir: $STATE" ;;
+esac
+rm -rf -- "$STATE"
+echo "$sandbox $target destroyed; Workspace untouched"

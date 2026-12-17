@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+#MISE description="Show whether each Sandbox target is running"
+#USAGE arg "<sandbox>"
+#USAGE arg "[target]"
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR source=_lib.sh
+source "$(dirname "$0")/_lib.sh"
+
+sandbox=${usage_sandbox:-${1:-}}
+target=${usage_target:-${2:-}}
+[[ -n $sandbox ]] || die "usage: mise run status <sandbox> [target]"
+check_sandbox "$sandbox"
+
+if [[ -n $target ]]; then
+	check_target "$target"
+	targets=$target
+else
+	targets=$(meta_get "$(sb_meta "$sandbox")" '.targets[]')
+fi
+
+while read -r t; do
+	if target_running "$sandbox" "$t"; then
+		echo "$sandbox $t running"
+	else
+		echo "$sandbox $t stopped"
+	fi
+done <<<"$targets"

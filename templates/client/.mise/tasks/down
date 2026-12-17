@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+#MISE description="Stop a Sandbox target"
+#USAGE arg "<sandbox>"
+#USAGE arg "<target>"
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR source=_lib.sh
+source "$(dirname "$0")/_lib.sh"
+
+sandbox=${usage_sandbox:-${1:-}}
+target=${usage_target:-${2:-}}
+[[ -n $sandbox && -n $target ]] || die "usage: mise run down <sandbox> <target>"
+check_sandbox "$sandbox"
+check_target "$target"
+
+STATE=$(state_dir "$sandbox")
+sock="$STATE/control.sock"
+pidfile="$STATE/vfkit.pid"
+
+request_vm_state() {
+	curl -fsS --max-time 10 --unix-socket "$sock" \
+		-X POST -H 'Content-Type: application/json' \
+		-d "{\"state\":\"$1\"}" http://vfkit/vm/state >/dev/null
+}
+
+wait_pid_exit() {
+	local pid=$1 limit=$((SECONDS + $2))
+	while kill -0 "$pid" 2>/dev/null; do
+		((SECONDS < limit)) || return 1
+		sleep 1
+	done
+}
+
+if ! target_running "$sandbox" "$target"; then
+	rm -rf "$STATE/bootstrap"
+	rm -f "$sock" "$pidfile"
+	echo "$sandbox $target is not running"
+	exit 0
+fi
+
+pid=$(cat "$pidfile" 2>/dev/null || true)
+[[ -n $pid ]] || die "$sandbox $target is running but $pidfile is missing"
+
+request_vm_state Stop || echo "warning: Stop request failed" >&2
+if ! wait_pid_exit "$pid" 60; then
+	request_vm_state HardStop
+	wait_pid_exit "$pid" 10 || die "vfkit $pid did not exit after HardStop"
+fi
+
+rm -rf "$STATE/bootstrap"
+rm -f "$sock" "$pidfile"
+echo "$sandbox $target stopped"

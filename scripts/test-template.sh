@@ -2,6 +2,9 @@
 set -euo pipefail
 
 REPO=$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)
+TASKS="$REPO/templates/client/.mise/tasks"
+shellcheck -x "$TASKS/_lib.sh" "$TASKS/up" "$TASKS/down" "$TASKS/destroy" "$TASKS/status"
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 

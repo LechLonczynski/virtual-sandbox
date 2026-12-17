@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Helpers for the local Sandbox tasks. Sourced by the tasks, not executed.
+set -euo pipefail
+
+die() {
+	echo "error: $*" >&2
+	exit 1
+}
+
+check_sandbox() {
+	[[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || die "invalid sandbox name: $1"
+}
+
+check_target() {
+	[[ $1 == microvm ]] || die "target not available: $1"
+}
+
+sb_meta() {
+	nix eval --json "${MISE_PROJECT_ROOT:?}#sandboxes.$1"
+}
+
+meta_get() {
+	jq -r "$2" <<<"$1"
+}
+
+state_root() {
+	printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/virtual-sandbox"
+}
+
+state_dir() {
+	printf '%s/%s\n' "$(state_root)" "$1"
+}
+
+target_running() {
+	local sandbox=$1 target=$2 sock state
+	check_target "$target"
+	sock="$(state_dir "$sandbox")/control.sock"
+	[[ -S $sock ]] || return 1
+	state=$(curl -fsS --max-time 5 --unix-socket "$sock" http://vfkit/vm/state | jq -r '.state') || return 1
+	[[ $state == VirtualMachineStateRunning ]]
+}
+
+write_ssh_config() {
+	local sandbox=$1 hostname=$2 user=$3 dir="$HOME/.ssh/config.d"
+	(umask 077 && mkdir -p "$dir")
+	cat >"$dir/virtual-sandbox-$sandbox" <<EOF
+Host $hostname
+  User $user
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+EOF
+}
+
+wait_tailnet() {
+	local host=$1 deadline=$((SECONDS + 300))
+	until tailscale ping -c 1 --timeout 5s "$host" >/dev/null 2>&1; do
+		if ((SECONDS >= deadline)); then
+			echo "error: $host did not join the tailnet within 5 minutes" >&2
+			return 1
+		fi
+		sleep 2
+	done
+}

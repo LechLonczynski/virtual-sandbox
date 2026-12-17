@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+#MISE description="Start a Sandbox target"
+#USAGE arg "<sandbox>"
+#USAGE arg "<target>"
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR source=_lib.sh
+source "$(dirname "$0")/_lib.sh"
+
+sandbox=${usage_sandbox:-${1:-}}
+target=${usage_target:-${2:-}}
+[[ -n $sandbox && -n $target ]] || die "usage: mise run up <sandbox> <target>"
+check_sandbox "$sandbox"
+check_target "$target"
+
+STATE=$(state_dir "$sandbox")
+meta=$(sb_meta "$sandbox")
+hostname=$(meta_get "$meta" '.hostname')
+user=$(meta_get "$meta" '.user')
+ws=$(meta_get "$meta" '.workspace.localPath')
+cache_gib=$(meta_get "$meta" '.microvm.toolCacheSizeGiB')
+
+while read -r other; do
+	if [[ $other != "$target" ]] && target_running "$sandbox" "$other"; then
+		die "$other is running for $sandbox; stop it first: mise run down $sandbox $other"
+	fi
+done <<<"$(meta_get "$meta" '.targets[]')"
+
+if target_running "$sandbox" "$target"; then
+	die "$sandbox $target is already running"
+fi
+
+mkdir -p "$STATE"
+
+if [[ ! -e $STATE/tool-cache.img ]]; then
+	dd if=/dev/zero of="$STATE/tool-cache.img" bs=1 count=0 seek="${cache_gib}g"
+fi
+
+[[ $ws == /* && -d $ws ]] || die "workspace.localPath is not an existing absolute directory: $ws"
+
+vm_started=0
+up_done=0
+cleanup() {
+	rm -rf "$STATE/bootstrap"
+	if ((vm_started == 1 && up_done == 0)); then
+		echo "$sandbox $target may still be running; console log: $STATE/console.log" >&2
+		echo "stop it with: mise run down $sandbox $target" >&2
+	fi
+}
+trap cleanup EXIT
+
+(
+	umask 077
+	rm -rf "$STATE/bootstrap"
+	mkdir -p "$STATE/bootstrap"
+	cd "$MISE_PROJECT_ROOT"
+	fnox get TAILSCALE_AUTH_KEY >"$STATE/bootstrap/tailscale-authkey"
+)
+[[ -s $STATE/bootstrap/tailscale-authkey ]] || die "TAILSCALE_AUTH_KEY resolved to an empty value"
+chmod 0700 "$STATE/bootstrap"
+chmod 0400 "$STATE/bootstrap/tailscale-authkey"
+
+nix build -o "$STATE/runner" "$MISE_PROJECT_ROOT#${sandbox}-microvm"
+
+rm -f "$STATE/control.sock"
+(
+	cd "$STATE"
+	nohup "$STATE/runner/bin/microvm-run" \
+		--restful-uri "unix://$STATE/control.sock" \
+		--device "virtio-fs,sharedDir=$ws,mountTag=workspace" \
+		--device "virtio-fs,sharedDir=$STATE/bootstrap,mountTag=bootstrap" \
+		--device "virtio-blk,path=$STATE/tool-cache.img" \
+		>"$STATE/console.log" 2>&1 &
+	echo $! >"$STATE/vfkit.pid"
+)
+vm_started=1
+
+wait_tailnet "$hostname"
+rm -rf "$STATE/bootstrap"
+write_ssh_config "$sandbox" "$hostname" "$user"
+up_done=1
+
+echo "Connect: rex -S ssh://$user@$hostname"
+echo "ssh $hostname"
