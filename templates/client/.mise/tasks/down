@@ -31,9 +31,19 @@ wait_pid_exit() {
 }
 
 if ! target_running "$sandbox" "$target"; then
-	rm -rf "$STATE/bootstrap"
-	rm -f "$sock" "$pidfile"
-	echo "$sandbox $target is not running"
+	if pid=$(vfkit_pid_alive "$sandbox"); then
+		kill -TERM "$pid"
+		if ! wait_pid_exit "$pid" 10; then
+			kill -KILL "$pid" 2>/dev/null || true
+		fi
+		rm -rf "$STATE/bootstrap"
+		rm -f "$sock" "$pidfile"
+		echo "$sandbox $target was not answering; vfkit $pid terminated"
+	else
+		rm -rf "$STATE/bootstrap"
+		rm -f "$sock" "$pidfile"
+		echo "$sandbox $target is not running"
+	fi
 	exit 0
 fi
 

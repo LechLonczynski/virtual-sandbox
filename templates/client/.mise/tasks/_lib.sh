@@ -40,6 +40,16 @@ target_running() {
 	[[ $state == VirtualMachineStateRunning ]]
 }
 
+vfkit_pid_alive() {
+	local pid comm
+	pid=$(cat "$(state_dir "$1")/vfkit.pid" 2>/dev/null || true)
+	[[ $pid =~ ^[0-9]+$ ]] || return 1
+	kill -0 "$pid" 2>/dev/null || return 1
+	comm=$(ps -p "$pid" -o comm= 2>/dev/null || true)
+	[[ $comm == *vfkit* ]] || return 1
+	printf '%s\n' "$pid"
+}
+
 write_ssh_config() {
 	local sandbox=$1 hostname=$2 user=$3 dir="$HOME/.ssh/config.d"
 	(umask 077 && mkdir -p "$dir")

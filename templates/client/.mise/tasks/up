@@ -29,6 +29,10 @@ if target_running "$sandbox" "$target"; then
 	die "$sandbox $target is already running"
 fi
 
+if pid=$(vfkit_pid_alive "$sandbox"); then
+	die "vfkit $pid is still running for $sandbox; run: mise run down $sandbox $target"
+fi
+
 mkdir -p "$STATE"
 
 if [[ ! -e $STATE/tool-cache.img ]]; then
