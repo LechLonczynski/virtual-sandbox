@@ -12,10 +12,6 @@ in
   services.tailscale = {
     enable = true;
     authKeyFile = "/run/bootstrap/tailscale-authkey";
-    authKeyParameters = {
-      ephemeral = true;
-      preauthorized = true;
-    };
     extraUpFlags = [
       "--ssh"
       "--advertise-tags=tag:sandbox"
