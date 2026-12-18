@@ -6,6 +6,7 @@
 - **Egress is open.** A Sandbox has unrestricted outbound internet access (vfkit NAT). Nothing prevents an agent from sending data out. Tailscale needs outbound access, so no egress filter is applied.
 - **Isolation per Client.** Each Client has its own Sandbox definition, its own VM, its own Workspace, its own Tool Cache and its own Bootstrap Secret. Client repositories are private and separate from this repository.
 - **Tailnet reach is limited.** A Sandbox is tagged `tag:sandbox` and can reach nothing on the tailnet. Only the user can reach its SSH port (see [tailnet-policy.md](tailnet-policy.md)).
+- **Rex over the tailnet.** Port 443 on each Sandbox node is Rex, identified by tailnet login; admitted callers run commands as the Sandbox user. The tailnet policy is the only gate, so keep `tag:sandbox:443` restricted to the user.
 - **Tailscale state persists, logins do not.** The root filesystem is ephemeral. The Workspace, the Tool Cache and the tailscaled state (node identity only, no user logins) survive a restart. The Tool Cache never holds user credentials.
 
 ## Bootstrap Secret exposure

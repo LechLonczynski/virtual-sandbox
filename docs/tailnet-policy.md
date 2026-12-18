@@ -9,7 +9,7 @@ Every Sandbox joins the tailnet as a node tagged `tag:sandbox`. The policy below
   },
   "acls": [
     // Only the user reaches the SSH port of Sandboxes.
-    {"action": "accept", "src": ["you@example.com"], "dst": ["tag:sandbox:22"]},
+    {"action": "accept", "src": ["you@example.com"], "dst": ["tag:sandbox:22", "tag:sandbox:443"]},
   ],
   "ssh": [
     {
@@ -21,6 +21,8 @@ Every Sandbox joins the tailnet as a node tagged `tag:sandbox`. The policy below
   ],
 }
 ```
+
+Port 443 is Rex over Tailscale Serve, which needs MagicDNS and HTTPS certificates on (Admin console, DNS page); keep `you@example.com` as the only `src` of that rule, because anyone it admits can act as the Sandbox user through Rex.
 
 There is deliberately no rule with `tag:sandbox` as the source. Because the `acls` array is present, Tailscale denies any traffic from a Sandbox that no rule allows.
 

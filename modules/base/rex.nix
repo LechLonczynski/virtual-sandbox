@@ -24,6 +24,19 @@ in
     installClient = false;
     user = cfg.user.name;
     group = "users";
+    # Tailscale Serve publishes Rex on this node's tailnet address,
+    # https://sandbox-<name>.<tailnet>.ts.net, on port 443. tailscaled tells Rex
+    # who the caller is. The node is tagged, so it has no owner, and Rex needs
+    # `tailnetAllowIdentified` to admit identified callers. The tailnet policy
+    # decides who may reach port 443.
+    # HOW-TO: change how Rex is reached over the tailnet
+    #   Change `httpsPort` here and the `tag:sandbox:443` rule in
+    #   docs/tailnet-policy.md together. Both name the same port.
+    tailscaleServe = {
+      enable = true;
+      httpsPort = 443;
+    };
+    tailnetAllowIdentified = true;
     # HOW-TO: give Rex panes an environment variable
     #   Add `NAME = "value";` to this block. It sets the environment of the Rex
     #   server, and so of the panes it starts. Login shells are not affected; see
