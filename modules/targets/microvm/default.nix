@@ -60,8 +60,8 @@ in
   #   Two places. Here: a `fileSystems` entry whose `device` is the share's tag
   #   and whose key is the guest path. In the `up` task: a
   #   `--device virtio-fs,sharedDir=<Mac path>,mountTag=<tag>` argument, with the
-  #   same tag. Mac paths stay out of Nix. They are confidential, and Nix does not
-  #   see them at evaluation time.
+  #   same tag. Mac paths stay out of the guest system: the Sandbox file holds
+  #   them as data, and `up` passes them to vfkit at run time.
   fileSystems = {
     ${cfg.workspace.mountPoint} = {
       device = "workspace";
