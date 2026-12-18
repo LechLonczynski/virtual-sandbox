@@ -1,3 +1,11 @@
+# The Rex server and the `rex` command in the guest.
+#
+# The server runs as a system unit under the Sandbox user, so it starts at boot
+# and needs no login. It holds the sessions that Rex panes use, on the socket
+# /run/rex/server.sock. The Rex NixOS module (flake input `rex`) defines the
+# unit. This file sets its environment and the client.
+#
+# Who reads it: anyone changing Rex's environment or how `rex` finds its server.
 {
   config,
   lib,
@@ -9,11 +17,17 @@ let
   toolCache = cfg.toolCache.mountPoint;
 in
 {
+  # `installClient = false` skips the module's own `rex` command. The wrapped
+  # one below replaces it.
   services.rex = {
     enable = true;
     installClient = false;
     user = cfg.user.name;
     group = "users";
+    # HOW-TO: give Rex panes an environment variable
+    #   Add `NAME = "value";` to this block. It sets the environment of the Rex
+    #   server, and so of the panes it starts. Login shells are not affected; see
+    #   `environment.variables` in mise.nix.
     environment = {
       MISE_DATA_DIR = "${toolCache}/mise";
       MISE_CACHE_DIR = "${toolCache}/cache";
@@ -37,5 +51,6 @@ in
     })
   ];
 
+  # Clears the packages that the Rex module adds to the server's PATH.
   systemd.services.rex.path = lib.mkForce [ ];
 }
