@@ -281,7 +281,7 @@ Edits made in the guest, such as a file in `/etc`, are lost on the next boot. Ma
 
 **Prerequisites:**
 
-- The iPad is on the tailnet as the user's own device. Either the Tailscale app is signed in to the user's account, or Rex for iOS's built-in Tailscale is signed in to the same account (Settings > Tailscale).
+- The iPad is on the tailnet as the user's own device: the Tailscale app is installed, signed in to the user's account, and connected. Rex for iOS reaches the Sandbox through it; when the Tailscale app is switched off, the connection drops. Rex for iOS also has its own Tailscale setting (Settings > Tailscale); that path has not been verified here.
 - In the Tailscale admin console, MagicDNS and HTTPS certificates are on (DNS page).
 - The tailnet policy allows the user to reach `tag:sandbox:443`. See [Tailnet policy](tailnet-policy.md).
 
@@ -289,7 +289,7 @@ Edits made in the guest, such as a file in `/etc`, are lost on the next boot. Ma
 
 **Apply:** on the Mac, run `mise run up <sandbox> microvm`. Its `Connect (tailnet)` line prints the address, `https://sandbox-<sandbox>.<tailnet>.ts.net`. In Rex for iOS, add a host with that address.
 
-(steps recorded during the live check)
+In Rex for iOS, add a new remote host by hand and enter the full address, `https://sandbox-<sandbox>.<tailnet>.ts.net`. Hosts added on the Mac with `rex hosts add` did not appear on the iPad, so add it on each device. Then open the host.
 
 The first connection may take about 10 seconds while the certificate for the name is issued. Later connections are immediate.
 
