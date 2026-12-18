@@ -117,5 +117,5 @@ if https=$(rex_https_address "$hostname"); then
 	echo "Or once: rex hosts add $hostname $https   # then: rex -S $hostname …"
 fi
 echo "Connect (ssh): rex -S $(rex_address "$user" "$hostname")"
-echo "Or once: rex hosts add $hostname $(rex_address "$user" "$hostname")   # then: rex -S $hostname …"
+echo "Or once: rex hosts add ${hostname}-ssh $(rex_address "$user" "$hostname")   # then: rex -S ${hostname}-ssh …"
 echo "ssh $hostname"
