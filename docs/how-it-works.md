@@ -1,0 +1,210 @@
+# How it works
+
+This guide is for a reader who knows Linux and infrastructure as code (Terraform, Ansible) but does not know Nix. Read section 1 first. Section 2 follows a change from the Client's Sandbox file down to the running guest. Section 3 shows what happens at boot and what survives a restart.
+
+The domain terms (Client, Sandbox, Base, Target, Workspace, Tool Cache, Bootstrap Secret) are defined in [GLOSSARY.md](../GLOSSARY.md).
+
+## 1. Nix in IaC terms
+
+Nix reads a set of files and computes the full configuration of a machine. It then builds that configuration into read-only artifacts. The table maps each Nix word to something you already know.
+
+| Nix | Closest IaC or Linux idea | Where it appears here |
+|---|---|---|
+| Module | An Ansible role or a Terraform module: a file that sets values and imports other files | `modules/base/default.nix`, `modules/targets/microvm/default.nix` |
+| Option | A Terraform variable with a type and a default | `virtualSandbox.resources.memoryGiB`, declared in `modules/base/options.nix` |
+| `config` | The merged plan: every module applied together | `nixosConfigurations.<name>-microvm.config` |
+| `pkgs.<name>` | A package from the nixpkgs catalog, searchable at search.nixos.org | `pkgs.git` in `modules/base/default.nix` |
+| `environment.systemPackages` | `apt install` for every shell in the guest | `modules/base/default.nix` |
+| `systemd.services.<name>` | A unit file, written by Nix | `systemd.services.tailscaled-autoconnect` in `modules/base/tailscale.nix` |
+| Flake inputs | The providers and modules that a root module uses | `nixpkgs`, `microvm` and `rex` in `flake.nix` |
+| Flake outputs | What the flake offers to other flakes | `lib.mkSandbox`, `nixosModules.base`, `checks` in `flake.nix` |
+| `flake.lock` | A lockfile, like `.terraform.lock.hcl` | `flake.lock` |
+| `nix flake update` | `terraform init -upgrade` | Moves every input to a newer revision |
+| `nix flake check` | `terraform validate` plus tests | Builds the outputs in `checks/` |
+| Derivation | A build recipe: its inputs and the commands that produce an output | Each runner and guest is one |
+| Store path | An immutable artifact named by a hash of its inputs. Same inputs give the same path | `/nix/store/<hash>-<name>` |
+| `nix build` | Build the artifact. Nothing is applied to a running machine | `up` runs `nix build` for `<name>-microvm` |
+
+Three consequences follow from the table:
+
+- The guest's `/nix/store` is a read-only disk. Its root filesystem is a tmpfs, which is emptied on every boot.
+- There is no `apply` inside the guest. No `nixos-rebuild` runs there, and a file changed on the guest is lost on the next boot. The Workspace and the Tool Cache are the only exceptions.
+- Changes go through the Mac. `up` runs `nix build` every time, so a changed Sandbox file or Base module reaches the guest on the next `down` and `up`.
+
+## 2. Repo walkthrough
+
+The order below is the order a change flows: Client Sandbox file, then `mkSandbox`, then Base, then the Target, then the runner, then the `up` task, then vfkit, then the guest. Paths are relative to the framework repo. The `templates/client/` files are the starter files for a Client repo.
+
+### Client Sandbox files: `templates/client/sandboxes/`
+
+`templates/client/sandboxes/default.nix` is the list of Sandboxes for one Client. `templates/client/flake.nix` reads that list. Its marker is `# HOW-TO: add a Sandbox`. Each entry is one Sandbox file. `templates/client/sandboxes/example.nix` is the example Sandbox for Example Corp, with its `name`, `resources`, `workspace.localPath` and `agents`. Its fields are the arguments of `mkSandbox`. These are plain values, so a Client edits them and nothing else.
+
+### The Client flake: `templates/client/flake.nix`
+
+This is the flake of the Client repo. Its `virtual-sandbox` input points at the framework repo. It calls `lib.mkSandbox` once for each Sandbox and merges the results into one set of outputs. The only line to edit is the input URL.
+
+### `mkSandbox`: `lib/default.nix`
+
+This function runs once for each Sandbox. It takes `name`, `resources`, `workspace` and the optional `agents`, `user` and `modules`. It returns three outputs for the Sandbox:
+
+- `nixosConfigurations.<name>-microvm`: the guest system.
+- `packages.aarch64-darwin.<name>-microvm`: the VM runner.
+- `sandboxes.<name>`: plain data, such as the hostname and the Workspace path, that the mise tasks read with `nix eval`.
+
+The guest is built from Base, then the Target module, then the `virtualSandbox.*` values of the Sandbox, then any extra modules from the Sandbox file. Evaluation fails when `workspace.localPath` is missing. The markers are `# HOW-TO: add a Sandbox` and `# HOW-TO: add a Target`.
+
+### Resource mapping: `lib/sizing.nix`
+
+This file turns the abstract `resources` (vCPUs, GiB of memory, GiB of disk) into the values the microvm Target needs: `vcpu`, `mem` in MiB, and `toolCacheSizeGiB`. Its marker is `# HOW-TO: change how resources map to VM settings`.
+
+### Base: `modules/base/`
+
+Base is the configuration that every Sandbox gets, whatever its Target.
+
+- `modules/base/options.nix` declares the `virtualSandbox.*` options: `name`, `user.name`, `user.uid`, `resources.*`, `agents`, `workspace.mountPoint`, `toolCache.mountPoint`, `bootstrap.unit` and `tailscale.stateDir`. A Sandbox sets most of them. The Target sets `bootstrap.unit` and `tailscale.stateDir`.
+- `modules/base/default.nix` sets the guest user, the packages, the network, the mount-point folders and the hostname `sandbox-<name>`. Its markers are `# HOW-TO: change the guest user`, `# HOW-TO: add a binary to the guest`, `# HOW-TO: change networking` and `# HOW-TO: add a systemd unit or timer`.
+- `modules/base/mise.nix` writes each entry of `agents` into `/etc/mise/config.toml`. mise installs the tool the first time it runs, into the Tool Cache. It also sets the interactive shell. Its markers are `# HOW-TO: add an agent or CLI tool via mise` and `# HOW-TO: change the interactive shell`.
+- `modules/base/tailscale.nix` joins the tailnet with the Bootstrap Secret. OpenSSH is off, and Tailscale SSH serves port 22 on the tailnet address. Its marker is `# HOW-TO: open a port or trust an interface`.
+- `modules/base/rex.nix` runs the Rex server as a system unit under the Sandbox user, on the socket `/run/rex/server.sock`. It also replaces the `rex` command with a wrapper that points at that socket. Its marker is `# HOW-TO: give Rex panes an environment variable`.
+
+### The microvm Target: `modules/targets/microvm/default.nix`
+
+The Target runs the guest as a VM under vfkit. It sets the hardware from `lib/sizing.nix`, gives the guest one NAT network interface, and declares three mounts:
+
+- the Workspace, a virtiofs share with the tag `workspace`, mounted at `/workspace`;
+- the Bootstrap Secret, a virtiofs share with the tag `bootstrap`, mounted read-only at `/run/bootstrap`;
+- the Tool Cache, a second virtual disk at `/dev/vdb`, formatted as ext4 on first use, mounted at `/var/cache/sandbox-tools`.
+
+It also points Base at the mount unit `run-bootstrap.mount` and at a `tailscale` folder on the Tool Cache. Its markers are `# HOW-TO: change CPU, memory or disk` and `# HOW-TO: add a host folder share`.
+
+### The runner: `packages.aarch64-darwin.<name>-microvm`
+
+microvm.nix builds the runner from the Target module. It is a directory that holds `bin/microvm-run`, the script that starts vfkit with the VM settings. The `up` task builds it with `nix build` and links it at `runner` in the Sandbox state folder (section 4).
+
+### The `up` task: `templates/client/.mise/tasks/up`
+
+`mise run up <sandbox> microvm` starts the VM on the Mac. It reads the Sandbox data with `nix eval`, writes the Bootstrap Secret, builds the runner, starts vfkit and waits for SSH on the tailnet. Section 3 gives the order of steps.
+
+### vfkit
+
+vfkit is the Mac process that runs the VM on Apple's Virtualization framework. The runner starts it under `script(1)`, which gives it the terminal that its console needs. The `--restful-uri` option exposes its REST API on `control.sock`. The tasks `status` and `down` use that API.
+
+### Other framework files
+
+- `flake.nix` declares the inputs, the outputs and the formatter. Its marker is `# HOW-TO: update inputs`.
+- `checks/base.nix` builds Base as a NixOS system for each Linux architecture, with a tmpfs root.
+- `checks/microvm.nix` builds the example runner and evaluates the example guest.
+
+Both check files run in `nix flake check`.
+
+### The other tasks: `down`, `destroy`, `status`, `_lib.sh`
+
+`down` stops the VM through `control.sock`, and kills vfkit if the VM does not answer. `destroy` logs a running guest out of the tailnet, runs `down` and then deletes the state folder. `status` prints `running` or `stopped` for each target. `_lib.sh` holds the shared helpers. These files sit in `templates/client/.mise/tasks/`.
+
+### Mac-side files: `templates/client/fnox.toml` and `templates/client/mise.toml`
+
+`fnox.toml` defines `TAILSCALE_AUTH_KEY`, which 1Password supplies. `up` reads it with `fnox get`. `mise.toml` installs fnox and jq on the Mac.
+
+## 3. Boot and data flow
+
+The steps run in this order. Mac steps are marked MAC and guest steps GUEST.
+
+```
+MAC   mise run up <name> microvm
+  1.  fnox get TAILSCALE_AUTH_KEY -> state/bootstrap/tailscale-authkey
+  2.  create state/tool-cache.img once, sized from diskGiB
+  3.  nix build -> state/runner
+  4.  start vfkit under script(1), with
+        virtio-fs  workspace  <- the Workspace folder on the Mac
+        virtio-fs  bootstrap  <- state/bootstrap
+        virtio-blk            <- state/tool-cache.img
+        REST API on state/control.sock
+
+GUEST sandbox-<name>
+  5.  boot from the read-only store disk; the root is a tmpfs
+  6.  mount /workspace, /run/bootstrap (read-only) and /var/cache/sandbox-tools
+  7.  tailscaled-autoconnect runs once /run/bootstrap is mounted
+        first boot: logs in with the key; tailscaled-first-login-restart
+                    then restarts tailscaled once
+        later boots: the node is already logged in, so no login is sent
+  8.  the Rex server starts as a system unit
+
+MAC   up keeps waiting
+  9.  nc -z sandbox-<name> 22, every 2 s, for up to 5 min
+ 10.  remove state/bootstrap (the Bootstrap Secret)
+ 11.  write ~/.ssh/config.d/virtual-sandbox-<name>
+```
+
+`up` deletes the Bootstrap Secret only after the guest answers on the tailnet. If `up` fails or is stopped, its exit trap and `down` delete the folder too.
+
+### What persists and what is wiped
+
+| Kept across `down` and `up` | Wiped on every boot |
+|---|---|
+| The Workspace folder on the Mac. The tasks never delete it | Everything else on the guest root, including the home directory, `/run` and the login sessions |
+| The Tool Cache image: mise installs in `/var/cache/sandbox-tools/mise`, mise caches in `/var/cache/sandbox-tools/cache`, and tailscaled state in `/var/cache/sandbox-tools/tailscale` | |
+
+The tailscaled state is the node's identity on the tailnet, so it is kept with the Tool Cache. `destroy` deletes the Tool Cache image, and so this state. Then the tailnet machine must be removed by hand in the Tailscale admin console.
+
+## 4. Where things live on the Mac
+
+Each Sandbox has a state folder, `~/.local/state/virtual-sandbox/<sandbox>/`. If `XDG_STATE_HOME` is set, the folder is under that path instead.
+
+| Path in the state folder | What it is |
+|---|---|
+| `runner/` | The VM runner, linked by `nix build` |
+| `tool-cache.img` | The Tool Cache disk. It is a sparse file, created once |
+| `console.log` | Console output of vfkit and the guest. Read it when `up` fails |
+| `control.sock` | The vfkit REST API. `status` and `down` use it |
+| `vfkit.pid` | The process id of the VM process |
+| `bootstrap/` | The Bootstrap Secret. It exists only while `up` runs |
+
+The SSH entry is `~/.ssh/config.d/virtual-sandbox-<sandbox>`. It defines the host `sandbox-<name>`, the guest user and the host-key settings. The `~/.ssh/config` file must include `config.d/*`, as [SETUP.md](../SETUP.md) describes.
+
+`destroy` removes the state folder, so the Tool Cache starts empty on the next `up`. The Workspace folder on the Mac is not touched.
+
+## 5. Reading the code
+
+### Evaluate an option value
+
+The Phase 1 plan names this one-liner as `$EX`. It evaluates the example Sandbox from the repo root and prints one expression from it:
+
+```
+$EX '<EXPR>'
+```
+
+Here `$EX` stands for:
+
+```
+nix eval --impure --json --expr 'let f = builtins.getFlake (toString ./.); c = (f.lib.mkSandbox (import ./templates/client/sandboxes/example.nix)).nixosConfigurations.example-microvm.config; in <EXPR>'
+```
+
+`builtins.getFlake (toString ./.)` loads the framework repo as a flake. `mkSandbox` evaluates the example Sandbox. `.config` is the merged result from section 1, and `c` names it. `<EXPR>` is any Nix expression that reads `c`. `--json` prints plain values, such as strings, numbers and lists.
+
+Examples, with the output they print:
+
+```
+$EX 'c.networking.hostName'              # "sandbox-example"
+$EX 'c.microvm.mem'                      # 4096, MiB from memoryGiB * 1024
+$EX 'c.services.tailscale.extraUpFlags'  # the flags that tailscale up receives
+```
+
+To read an option's description, replace `.config` with `.options` in the expression, and read its `description` field:
+
+```
+$EX 'c.virtualSandbox.resources.memoryGiB.description'   # "Memory in GiB."
+```
+
+### Find an option's docs
+
+For NixOS options, search search.nixos.org/options. Each entry gives the type, the default and the description. For packages, use search.nixos.org/packages. This repo's own options are declared in `modules/base/options.nix`, and `$EX` shows their descriptions.
+
+### Read a build error
+
+- **Evaluation errors** start with `error:` and give a location, such as `at /nix/store/<hash>-source/modules/base/default.nix:46:3`. The path after `-source/` is the repo path. Open that file at that line.
+- **Option errors** name the option. The fix is in the Sandbox file or in the module that sets the option.
+- **Errors inside a call** are easier with `--show-trace`, which lists the calls that led to the error.
+- **Build errors** name a derivation, such as `builder for '/nix/store/<hash>-<name>.drv' failed`. Run `nix log` with that path to read the build log.
+- **New files are invisible to flakes until git tracks them.** A new Sandbox file must be added with `git add` before `nix build` or `up` can see it.
+
+To check the framework itself, run `nix flake check` from the repo root.

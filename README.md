@@ -8,6 +8,7 @@ The domain terms (Client, Sandbox, Base, Target, Workspace, Tool Cache, Bootstra
 
 ## Documentation
 
+- [How it works](docs/how-it-works.md): Nix in IaC terms, a walkthrough of the repo, the boot flow and where files live on the Mac.
 - [Mac setup](SETUP.md): step-by-step setup of the Mac, from Rosetta to the final checklist.
 - [Prerequisites](docs/prerequisites.md): what must be installed on the Mac.
 - [Tailnet policy](docs/tailnet-policy.md): the Tailscale ACL and SSH rules for `tag:sandbox`, and how to create the Bootstrap Secret.
