@@ -12,6 +12,18 @@ target=${usage_target:-${2:-}}
 check_sandbox "$sandbox"
 check_target "$target"
 
+meta=$(sb_meta "$sandbox")
+hostname=$(meta_get "$meta" '.hostname')
+
+running=0
+if target_running "$sandbox" "$target"; then
+	running=1
+	if ! ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 \
+		"$hostname" sudo -n tailscale logout; then
+		echo "warning: could not log $hostname out of the tailnet" >&2
+	fi
+fi
+
 "$(dirname "$0")/down" "$sandbox" "$target"
 
 STATE=$(state_dir "$sandbox")
@@ -21,3 +33,13 @@ case $STATE in
 esac
 rm -rf -- "$STATE"
 echo "$sandbox $target destroyed; Workspace untouched"
+
+if ((running)); then
+	deadline=$((SECONDS + 15))
+	while tailnet_has_peer "$hostname" && ((SECONDS < deadline)); do
+		sleep 1
+	done
+fi
+if tailnet_has_peer "$hostname"; then
+	echo "remove machine $hostname in the Tailscale admin console (Machines)"
+fi

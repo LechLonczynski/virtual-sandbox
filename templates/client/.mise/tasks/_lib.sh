@@ -77,12 +77,17 @@ child_pid() {
 
 wait_tailnet() {
 	local host=$1 pid=$2 deadline=$((SECONDS + 300))
-	until tailscale ping -c 1 --timeout 5s "$host" >/dev/null 2>&1; do
+	until nc -z -G 5 "$host" 22 >/dev/null 2>&1; do
 		kill -0 "$pid" 2>/dev/null || return 1
 		if ((SECONDS >= deadline)); then
-			echo "error: $host did not join the tailnet within 5 minutes" >&2
+			echo "error: $host did not accept SSH on the tailnet within 5 minutes" >&2
 			return 1
 		fi
 		sleep 2
 	done
+}
+
+tailnet_has_peer() {
+	local host=$1
+	tailscale status --json | jq -e --arg h "$host." 'any(.Peer[]?; .DNSName | startswith($h))' >/dev/null
 }
