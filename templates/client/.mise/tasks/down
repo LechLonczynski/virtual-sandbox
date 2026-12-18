@@ -3,6 +3,16 @@
 #USAGE arg "<sandbox>"
 #USAGE arg "<target>"
 set -euo pipefail
+#
+# Stops one Sandbox target: `mise run down <sandbox> <target>`.
+#
+# A running VM is asked to stop through its control socket. If it has not exited
+# after 60 s, it gets HardStop. If the VM is not answering but its vfkit process
+# is alive, that process is terminated. Either way the Bootstrap Secret folder,
+# control.sock and vfkit.pid are removed. The Workspace and the Tool Cache image
+# are kept.
+#
+# Who reads it: anyone changing how a Sandbox stops.
 # shellcheck source-path=SCRIPTDIR source=_lib.sh
 source "$(dirname "$0")/_lib.sh"
 

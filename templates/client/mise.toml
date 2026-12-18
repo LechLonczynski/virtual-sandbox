@@ -1,3 +1,7 @@
+# Mac-side tools for this Client repo, installed by mise. fnox reads the Tailscale
+# auth key from 1Password, and jq parses the JSON that the tasks read.
+# Agents for a Sandbox do not go here. They go in the `agents` field of a Sandbox
+# file, because they install inside the guest.
 [tools]
 fnox = "latest"
 jq = "latest"

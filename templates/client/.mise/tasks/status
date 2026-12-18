@@ -3,6 +3,13 @@
 #USAGE arg "<sandbox>"
 #USAGE arg "[target]"
 set -euo pipefail
+#
+# Prints running or stopped for each Sandbox target: `mise run status <sandbox> [target]`.
+#
+# Without a target, every target that the Sandbox lists is checked. It reads each
+# control socket and evaluates the Client flake with `nix eval`. It changes nothing.
+#
+# Who reads it: anyone checking whether a Sandbox is up.
 # shellcheck source-path=SCRIPTDIR source=_lib.sh
 source "$(dirname "$0")/_lib.sh"
 

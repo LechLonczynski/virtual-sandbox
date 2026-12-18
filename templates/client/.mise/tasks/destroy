@@ -3,6 +3,19 @@
 #USAGE arg "<sandbox>"
 #USAGE arg "<target>"
 set -euo pipefail
+#
+# Deletes one Sandbox target's local state: `mise run destroy <sandbox> <target>`.
+#
+# If the guest is running, it logs the guest out of the tailnet over SSH, then runs
+# `down`. It removes ~/.local/state/virtual-sandbox/<sandbox>/, which holds the Tool
+# Cache image and so the Tailscale state and the mise installs. The next `up` starts
+# with an empty Tool Cache. The Workspace folder on the Mac is not touched. The file
+# in ~/.ssh/config.d is not removed.
+#
+# If the Tailscale machine is still listed when the task ends, remove it by hand in
+# the admin console.
+#
+# Who reads it: anyone resetting a Sandbox.
 # shellcheck source-path=SCRIPTDIR source=_lib.sh
 source "$(dirname "$0")/_lib.sh"
 

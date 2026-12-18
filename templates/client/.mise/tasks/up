@@ -3,6 +3,15 @@
 #USAGE arg "<sandbox>"
 #USAGE arg "<target>"
 set -euo pipefail
+#
+# Starts one Sandbox target on the Mac: `mise run up <sandbox> <target>`.
+#
+# It creates the Tool Cache image on the first run, builds the VM runner with
+# `nix build`, writes the Bootstrap Secret and starts vfkit. Its files go under
+# ~/.local/state/virtual-sandbox/<sandbox>/. Once the guest accepts SSH on the
+# tailnet, it writes ~/.ssh/config.d/virtual-sandbox-<sandbox>.
+#
+# Who reads it: anyone changing how a Sandbox starts or how it is reached.
 # shellcheck source-path=SCRIPTDIR source=_lib.sh
 source "$(dirname "$0")/_lib.sh"
 
@@ -52,6 +61,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# The Bootstrap Secret is the Tailscale auth key from fnox, written to a folder
+# that vfkit shares into the guest at /run/bootstrap. The folder is removed once
+# the guest answers on the tailnet, and on exit or by `down`.
 (
 	umask 077
 	rm -rf "$STATE/bootstrap"
@@ -66,7 +78,11 @@ chmod 0400 "$STATE/bootstrap/tailscale-authkey"
 nix build -o "$STATE/runner" "$MISE_PROJECT_ROOT#${sandbox}-microvm"
 
 rm -f "$STATE/control.sock" "$STATE/vfkit.pid"
-# vfkit's stdio console needs a terminal on stdin, so the runner gets a pty from script(1).
+# The runner runs under script(1), which gives it the pty that vfkit's console needs on stdin.
+# The --restful-uri socket is the control channel that `down` uses.
+# The --device arguments attach the Mac folders at run time, so their paths stay out of
+# the guest configuration. The workspace and bootstrap mountTag values match the
+# fileSystems entries in the framework's modules/targets/microvm/default.nix.
 wrapper=$(
 	cd "$STATE"
 	nohup script -q /dev/null "$STATE/runner/bin/microvm-run" \

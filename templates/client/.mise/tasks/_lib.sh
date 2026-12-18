@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 # Helpers for the local Sandbox tasks. Sourced by the tasks, not executed.
+#
+# These run on the Mac only. They read the VM state from vfkit's REST API on a Unix
+# socket, read the Sandbox data from the Client flake, and write the SSH config.
+# Nothing here runs inside the guest.
+#
+# Who reads it: anyone changing how the tasks find, start or reach a Sandbox.
 set -euo pipefail
 
 die() {
@@ -56,6 +62,9 @@ vfkit_pid_alive() {
 	printf '%s\n' "$pid"
 }
 
+# Writes the host entry for `ssh <hostname>`. Host key checking is off and known
+# hosts go to /dev/null. `~/.ssh/config` loads these files through
+# `Include config.d/*`, see SETUP.md.
 write_ssh_config() {
 	local sandbox=$1 hostname=$2 user=$3 dir="$HOME/.ssh/config.d"
 	(umask 077 && mkdir -p "$dir")
