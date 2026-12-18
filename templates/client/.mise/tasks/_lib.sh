@@ -23,6 +23,12 @@ meta_get() {
 	jq -r "$2" <<<"$1"
 }
 
+# Without the socket path, Rex's ssh:// transport starts the login user's personal server on the guest.
+# The socket path selects the boot-time system server (services.rex) and starts nothing.
+rex_address() {
+	printf 'ssh://%s@%s/run/rex/server.sock\n' "$1" "$2"
+}
+
 state_root() {
 	printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/virtual-sandbox"
 }

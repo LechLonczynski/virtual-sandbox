@@ -35,7 +35,7 @@ The microVM hypervisor, vfkit, comes from nixpkgs through the runner built by th
 ## Networking and access
 
 - **Tailscale** on the Mac: install the app and sign in to your tailnet. The Mac is the only device that connects to Sandboxes.
-- **Rex** on the Mac: install the Rex app so that the `rex` command is on the Mac's `PATH`. Clients connect with `rex -S ssh://<user>@sandbox-<name>`.
+- **Rex** on the Mac: install the Rex app so that the `rex` command is on the Mac's `PATH`. Clients connect with `rex -S ssh://<user>@sandbox-<name>/run/rex/server.sock`. The socket path selects the system Rex server on the Sandbox; without it, Rex starts the login user's personal server instead.
 - **SSH config**: each Sandbox writes its own file to `~/.ssh/config.d/virtual-sandbox-<sandbox>`. Create the directory and include it at the top of `~/.ssh/config`:
 
   ```sh

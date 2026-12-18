@@ -96,5 +96,6 @@ rm -rf "$STATE/bootstrap"
 write_ssh_config "$sandbox" "$hostname" "$user"
 up_done=1
 
-echo "Connect: rex -S ssh://$user@$hostname"
+echo "Connect: rex -S $(rex_address "$user" "$hostname")"
+echo "Or once: rex hosts add $hostname $(rex_address "$user" "$hostname")   # then: rex -S $hostname …"
 echo "ssh $hostname"

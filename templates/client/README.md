@@ -29,7 +29,14 @@ Sandbox definitions for one Client, built on the virtual-sandbox framework.
 
 ```sh
 mise run up example microvm
-rex -S ssh://sandbox@sandbox-example
+rex -S ssh://sandbox@sandbox-example/run/rex/server.sock
+```
+
+The `/run/rex/server.sock` path selects the system Rex server on the Sandbox; without it, Rex starts the login user's personal server instead. To save the address, add it once and then connect by host name:
+
+```sh
+rex hosts add sandbox-example ssh://sandbox@sandbox-example/run/rex/server.sock
+rex -S sandbox-example
 ```
 
 The `up`, `down`, `destroy` and `status` tasks live in `.mise/tasks/`.
