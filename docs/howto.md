@@ -99,7 +99,7 @@ An entry named `claude` replaces the framework default `claude = "latest"`.
 - `environment.variables` in the framework's `modules/base/mise.nix` applies to user sessions, such as an SSH login. systemd services do not get it.
 - `services.rex.environment` in the framework's `modules/base/rex.nix`, marker `# HOW-TO: give Rex panes an environment variable`, applies to the Rex server and the panes it starts. Login shells do not get it.
 
-Add a line to the `environment` block in `rex.nix`:
+Add a line to the `environment` block in `modules/base/rex.nix`:
 
 ```nix
       MY_VAR = "value";

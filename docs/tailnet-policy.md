@@ -29,7 +29,7 @@ There is deliberately no rule with `tag:sandbox` as the source. Because the `acl
 The Bootstrap Secret is a Tailscale auth key. It must be:
 
 - **reusable**: the same key serves every Sandbox and every re-join after a node was removed;
-- **not ephemeral**: an ephemeral node is deleted while the Sandbox is stopped. The Sandbox keeps its node across `down` and `up`, and `destroy` removes it;
+- **not ephemeral**: an ephemeral node is deleted while the Sandbox is stopped. The Sandbox keeps its node across `down` and `up`, and `destroy` logs it out; a tagged node is not deleted by that, so remove the machine in the admin console when `destroy` prints the hint;
 - **preauthorized**: the Sandbox joins without manual approval;
 - **tagged** `tag:sandbox`.
 

@@ -64,7 +64,7 @@ vfkit_pid_alive() {
 
 # Writes the host entry for `ssh <hostname>`. Host key checking is off and known
 # hosts go to /dev/null. `~/.ssh/config` loads these files through
-# `Include config.d/*`, see SETUP.md.
+# `Include config.d/*`, see the framework repository's SETUP.md (section 10).
 write_ssh_config() {
 	local sandbox=$1 hostname=$2 user=$3 dir="$HOME/.ssh/config.d"
 	(umask 077 && mkdir -p "$dir")

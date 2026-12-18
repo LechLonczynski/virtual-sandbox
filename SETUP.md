@@ -315,7 +315,7 @@ grep -n '^Include config.d/\*' ~/.ssh/config
 
 ## 11. Tailnet policy and Bootstrap Secret
 
-Apply the rules in [docs/tailnet-policy.md](docs/tailnet-policy.md). That page also describes how to create the tagged, reusable, ephemeral Bootstrap Secret and store it in 1Password. This guide does not repeat its content.
+Apply the rules in [docs/tailnet-policy.md](docs/tailnet-policy.md). That page also describes how to create the tagged, reusable, preauthorized, non-ephemeral Bootstrap Secret and store it in 1Password. This guide does not repeat its content.
 
 Check that the Bootstrap Secret can be read:
 

@@ -17,24 +17,25 @@ The domain terms (Client, Sandbox, Base, Target, Workspace, Tool Cache, Bootstra
 
 ## Status
 
-- **Phase 1 (local, microvm):** in progress. Targets `microvm` on an aarch64-darwin host.
+- **Phase 1 (local, microvm):** done (2026-12-18). Builds and runs aarch64-linux Sandboxes under vfkit on an Apple Silicon Mac.
 - **Phase 2 (Azure, `azure` Target):** optional, not started.
 
 ## Layout
 
-Directories marked *(planned)* do not exist yet.
+Directories marked *(Phase 2)* do not exist yet.
 
 ```
-flake.nix                      (planned) framework flake
-lib/                           (planned) mkSandbox and sizing mappers
-modules/base/                  (planned) Base NixOS module
-modules/targets/microvm/       (planned) microvm Target
-modules/targets/azure/         (planned, Phase 2) azure Target
-templates/client/              (planned) flake template for a Client repository
-terraform/                     (planned, Phase 2) azure-sandbox Terraform module
-checks/                        (planned) flake checks
-scripts/                       (planned) repository scripts
+flake.nix                      framework flake
+lib/                           mkSandbox and sizing mappers
+modules/base/                  Base NixOS module
+modules/targets/microvm/       microvm Target
+modules/targets/azure/         (Phase 2) azure Target
+templates/client/              flake template for a Client repository
+terraform/                     (Phase 2) azure-sandbox Terraform module
+checks/                        flake checks
+scripts/                       repository scripts
 docs/                          documentation and ADRs
 GLOSSARY.md                    domain terms
+SETUP.md                       Mac setup guide
 mise.toml                      tools for working on this repository
 ```
