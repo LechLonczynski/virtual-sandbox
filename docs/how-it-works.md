@@ -128,6 +128,7 @@ GUEST sandbox-<name>
                     then restarts tailscaled once
         later boots: the node is already logged in, so no login is sent
   8.  the Rex server starts as a system unit
+        rex-tailscale-serve publishes Rex on the node (443)
 
 MAC   up keeps waiting
   9.  nc -z sandbox-<name> 22, every 2 s, for up to 5 min

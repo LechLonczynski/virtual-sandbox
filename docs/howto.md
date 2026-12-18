@@ -274,3 +274,31 @@ Edits made in the guest, such as a file in `/etc`, are lost on the next boot. Ma
 **Tailnet machine:** if the old machine is still listed, `destroy` prints a line that says to remove `sandbox-<sandbox>` in the Tailscale admin console. Remove it under Machines. The next `up` registers a new node.
 
 **Verify:** `mise run status <sandbox> microvm` prints `running`, and the Tailscale admin console lists one machine for the Sandbox.
+
+## 12. Connect from an iPad (Rex for iOS)
+
+**Goal:** open a Sandbox's Rex server from Rex for iOS on the iPad, over the tailnet, without the SSH hop.
+
+**Prerequisites:**
+
+- The iPad is on the tailnet as the user's own device. Either the Tailscale app is signed in to the user's account, or Rex for iOS's built-in Tailscale is signed in to the same account (Settings > Tailscale).
+- In the Tailscale admin console, MagicDNS and HTTPS certificates are on (DNS page).
+- The tailnet policy allows the user to reach `tag:sandbox:443`. See [Tailnet policy](tailnet-policy.md).
+
+**Edit:** none. The Sandbox publishes Rex on port 443 of its tailnet node with Tailscale Serve. Its marker, `# HOW-TO: change how Rex is reached over the tailnet`, is in the framework's `modules/base/rex.nix`.
+
+**Apply:** on the Mac, run `mise run up <sandbox> microvm`. Its `Connect (tailnet)` line prints the address, `https://sandbox-<sandbox>.<tailnet>.ts.net`. In Rex for iOS, add a host with that address.
+
+(steps recorded during the live check)
+
+The first connection may take about 10 seconds while the certificate for the name is issued. Later connections are immediate.
+
+**Verify:** in Rex for iOS, the host lists the Sandbox's sessions. A new session opens a shell as the Sandbox user, and `id -un` prints `sandbox`.
+
+**Troubleshooting:** if the host does not connect, check the Serve unit in the guest. In `ssh sandbox-<sandbox>`, or from the Mac as one command:
+
+```sh
+ssh sandbox-<sandbox> 'systemctl status rex-tailscale-serve; journalctl -u rex-tailscale-serve -b'
+```
+
+`-b` limits the log to the current boot. The unit is `active` when Serve maps `https://sandbox-<sandbox>.<tailnet>.ts.net` to Rex's socket.

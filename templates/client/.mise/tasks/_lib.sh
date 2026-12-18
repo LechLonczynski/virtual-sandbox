@@ -35,6 +35,19 @@ rex_address() {
 	printf 'ssh://%s@%s/run/rex/server.sock\n' "$1" "$2"
 }
 
+# Empty when Tailscale is not running or reports no MagicDNS suffix.
+tailnet_suffix() {
+	tailscale status --json 2>/dev/null | jq -r '.MagicDNSSuffix // empty' 2>/dev/null || true
+}
+
+# Serve runs on the guest's own tailnet node, so this address also works from Rex for iOS.
+rex_https_address() {
+	local suffix
+	suffix=$(tailnet_suffix)
+	[[ -n $suffix ]] || return 1
+	printf 'https://%s.%s\n' "$1" "$suffix"
+}
+
 state_root() {
 	printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/virtual-sandbox"
 }

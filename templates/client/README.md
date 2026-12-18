@@ -29,13 +29,21 @@ Sandbox definitions for one Client, built on the virtual-sandbox framework.
 
 ```sh
 mise run up example microvm
+rex -S https://sandbox-example.<tailnet>.ts.net
+```
+
+The HTTPS address is the Sandbox's Rex server on its tailnet node. Use it from the Mac and from Rex for iOS on the iPad. `up` prints it as `Connect (tailnet)`, with `<tailnet>` filled in from your tailnet. Replace `<tailnet>` in the commands below with that suffix.
+
+The SSH form reaches the same server over SSH. The `/run/rex/server.sock` path selects the system Rex server on the Sandbox; without it, Rex starts the login user's personal server instead:
+
+```sh
 rex -S ssh://sandbox@sandbox-example/run/rex/server.sock
 ```
 
-The `/run/rex/server.sock` path selects the system Rex server on the Sandbox; without it, Rex starts the login user's personal server instead. To save the address, add it once and then connect by host name:
+To save an address, add it once and then connect by host name:
 
 ```sh
-rex hosts add sandbox-example ssh://sandbox@sandbox-example/run/rex/server.sock
+rex hosts add sandbox-example https://sandbox-example.<tailnet>.ts.net
 rex -S sandbox-example
 ```
 
