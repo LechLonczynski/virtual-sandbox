@@ -87,7 +87,7 @@ microvm.nix builds the runner from the Target module. It is a directory that hol
 
 ### vfkit
 
-vfkit is the Mac process that runs the VM on Apple's Virtualization framework. The runner starts it under `script(1)`, which gives it the terminal that its console needs. The `--restful-uri` option exposes its REST API on `control.sock`. The tasks `status` and `down` use that API.
+vfkit is the Mac process that runs the VM on Apple's Virtualization framework. `up` starts the runner, and so vfkit, under `script(1)`, which gives vfkit the terminal that its console needs. The `--restful-uri` option exposes its REST API on `control.sock`. The tasks `status` and `down` use that API.
 
 ### Other framework files
 
@@ -167,7 +167,7 @@ The SSH entry is `~/.ssh/config.d/virtual-sandbox-<sandbox>`. It defines the hos
 
 ### Evaluate an option value
 
-The Phase 1 plan names this one-liner as `$EX`. It evaluates the example Sandbox from the repo root and prints one expression from it:
+This guide calls the following one-liner `$EX`. It evaluates the example Sandbox from the repo root and prints one expression from it:
 
 ```
 $EX '<EXPR>'
@@ -189,7 +189,7 @@ $EX 'c.microvm.mem'                      # 4096, MiB from memoryGiB * 1024
 $EX 'c.services.tailscale.extraUpFlags'  # the flags that tailscale up receives
 ```
 
-To read an option's description, replace `.config` with `.options` in the expression, and read its `description` field:
+To read an option's description, use a copy of `$EX` with `.config` replaced by `.options` (so `c` holds the option declarations), and read the option's `description` field:
 
 ```
 $EX 'c.virtualSandbox.resources.memoryGiB.description'   # "Memory in GiB."
