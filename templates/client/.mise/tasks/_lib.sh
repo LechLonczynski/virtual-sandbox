@@ -61,9 +61,24 @@ Host $hostname
 EOF
 }
 
+child_pid() {
+	local i pid
+	for ((i = 0; i < 50; i++)); do
+		pid=$(pgrep -P "$1" | head -n 1 || true)
+		if [[ -n $pid ]]; then
+			printf '%s\n' "$pid"
+			return 0
+		fi
+		kill -0 "$1" 2>/dev/null || return 1
+		sleep 0.2
+	done
+	return 1
+}
+
 wait_tailnet() {
-	local host=$1 deadline=$((SECONDS + 300))
+	local host=$1 pid=$2 deadline=$((SECONDS + 300))
 	until tailscale ping -c 1 --timeout 5s "$host" >/dev/null 2>&1; do
+		kill -0 "$pid" 2>/dev/null || return 1
 		if ((SECONDS >= deadline)); then
 			echo "error: $host did not join the tailnet within 5 minutes" >&2
 			return 1

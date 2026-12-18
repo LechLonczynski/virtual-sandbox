@@ -65,20 +65,33 @@ chmod 0400 "$STATE/bootstrap/tailscale-authkey"
 
 nix build -o "$STATE/runner" "$MISE_PROJECT_ROOT#${sandbox}-microvm"
 
-rm -f "$STATE/control.sock"
-(
+rm -f "$STATE/control.sock" "$STATE/vfkit.pid"
+# vfkit's stdio console needs a terminal on stdin, so the runner gets a pty from script(1).
+wrapper=$(
 	cd "$STATE"
-	nohup "$STATE/runner/bin/microvm-run" \
+	nohup script -q /dev/null "$STATE/runner/bin/microvm-run" \
 		--restful-uri "unix://$STATE/control.sock" \
 		--device "virtio-fs,sharedDir=$ws,mountTag=workspace" \
 		--device "virtio-fs,sharedDir=$STATE/bootstrap,mountTag=bootstrap" \
 		--device "virtio-blk,path=$STATE/tool-cache.img" \
-		>"$STATE/console.log" 2>&1 &
-	echo $! >"$STATE/vfkit.pid"
+		</dev/null >"$STATE/console.log" 2>&1 &
+	echo $!
 )
 vm_started=1
 
-wait_tailnet "$hostname"
+vfkit_pid=$(child_pid "$wrapper") || {
+	vm_started=0
+	die "$sandbox $target exited during boot; see $STATE/console.log"
+}
+echo "$vfkit_pid" >"$STATE/vfkit.pid"
+
+if ! wait_tailnet "$hostname" "$vfkit_pid"; then
+	if ! kill -0 "$vfkit_pid" 2>/dev/null; then
+		vm_started=0
+		die "$sandbox $target exited during boot; see $STATE/console.log"
+	fi
+	exit 1
+fi
 rm -rf "$STATE/bootstrap"
 write_ssh_config "$sandbox" "$hostname" "$user"
 up_done=1
