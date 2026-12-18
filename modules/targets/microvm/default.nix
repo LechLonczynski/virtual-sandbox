@@ -12,6 +12,7 @@ in
   virtualSandbox = {
     target = "microvm";
     bootstrap.unit = "run-bootstrap.mount";
+    tailscale.stateDir = "${cfg.toolCache.mountPoint}/tailscale";
   };
 
   microvm = {
