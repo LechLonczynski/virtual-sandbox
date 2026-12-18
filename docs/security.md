@@ -6,7 +6,7 @@
 - **Egress is open.** A Sandbox has unrestricted outbound internet access (vfkit NAT). Nothing prevents an agent from sending data out. Tailscale needs outbound access, so no egress filter is applied.
 - **Isolation per Client.** Each Client has its own Sandbox definition, its own VM, its own Workspace, its own Tool Cache and its own Bootstrap Secret. Client repositories are private and separate from this repository.
 - **Tailnet reach is limited.** A Sandbox is tagged `tag:sandbox` and can reach nothing on the tailnet. Only the user can reach its SSH port (see [tailnet-policy.md](tailnet-policy.md)).
-- **Logins do not persist.** The root filesystem is ephemeral. Only the Workspace and the Tool Cache survive a restart. The Tool Cache never holds credentials.
+- **Tailscale state persists, logins do not.** The root filesystem is ephemeral. The Workspace, the Tool Cache and the tailscaled state (node identity only, no user logins) survive a restart. The Tool Cache never holds user credentials.
 
 ## Bootstrap Secret exposure
 
@@ -15,6 +15,7 @@ The Bootstrap Secret is the only credential delivered automatically. Its exposur
 - **Source:** the Mac reads it from 1Password with `fnox` when the Sandbox starts. It is not stored in any repository or in the Nix store.
 - **Host copy:** `up` writes it to a directory in the Sandbox state folder. The directory is mode 0700 and the file is mode 0400. The directory is deleted once the node has joined the tailnet, on `down`, and on a failed `up`.
 - **Guest access:** the directory is shared into the guest as a virtiofs share mounted at `/run/bootstrap`. vfkit cannot make a share read-only on the host, so the read-only mount (`ro`) is enforced only in the guest. A process on the host can still change the file while the share exists.
+- **Node key at rest:** the tailnet node private key lives in the Tool Cache image under `~/.local/state/virtual-sandbox/<name>/` on the Mac. Anyone who can read it can impersonate that Sandbox node (`tag:sandbox`, which reaches nothing). `destroy` removes the node.
 - **Reusable key:** a leaked key can join the tailnet as `tag:sandbox` until it expires or is revoked in the admin console. Revoke and replace the key if the host copy or the 1Password item may have been exposed.
 
 ## Exec-on-host residual risk (accepted)

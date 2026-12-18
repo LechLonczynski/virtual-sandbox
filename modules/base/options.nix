@@ -69,5 +69,11 @@
       default = null;
       description = "Unit that makes the Bootstrap Secret file appear. Tailscale autoconnect orders after it.";
     };
+
+    tailscale.stateDir = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Directory on the Target's persistent storage that holds tailscaled state, so the Sandbox keeps one tailnet node across restarts. Set by the Target; null keeps the state on the ephemeral root.";
+    };
   };
 }

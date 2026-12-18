@@ -28,17 +28,17 @@ There is deliberately no rule with `tag:sandbox` as the source. Because the `acl
 
 The Bootstrap Secret is a Tailscale auth key. It must be:
 
-- **reusable**: every boot is a new node, because the Sandbox root is wiped on each restart;
-- **ephemeral**: the node disappears when the Sandbox logs out at shutdown;
+- **reusable**: the same key serves every Sandbox and every re-join after a node was removed;
+- **not ephemeral**: an ephemeral node is deleted while the Sandbox is stopped. The Sandbox keeps its node across `down` and `up`, and `destroy` removes it;
 - **preauthorized**: the Sandbox joins without manual approval;
 - **tagged** `tag:sandbox`.
 
 ### Create the key
 
 1. In the Tailscale admin console, open Settings, then Keys, then Generate auth key.
-2. Set Reusable, Ephemeral and Preauthorized on.
+2. Set Reusable and Preauthorized on. Leave Ephemeral off.
 3. Under Tags, select `tag:sandbox`.
-4. Choose an expiry. When the key expires, new boots fail until you generate a new key and store it under the same 1Password reference.
+4. Choose an expiry. The expiry only affects new joins (the first `up` of a Sandbox, or the first `up` after `destroy`), not restarts of an existing one. When the key expires, new joins fail until you generate a new key and store it under the same 1Password reference.
 5. Copy the key. It is shown once.
 
 ### Store the key in 1Password
