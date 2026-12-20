@@ -37,19 +37,20 @@ The order below is the order a change flows: Client Sandbox file, then `mkSandbo
 
 ### Client Sandbox files: `templates/client/sandboxes/`
 
-`templates/client/sandboxes/default.nix` is the list of Sandboxes for one Client. `templates/client/flake.nix` reads that list. Its marker is `# HOW-TO: add a Sandbox`. Each entry is one Sandbox file. `templates/client/sandboxes/example.nix` is the example Sandbox for Example Corp, with its `name`, `resources`, `workspace.localPath` and `agents`. Its fields are the arguments of `mkSandbox`. These are plain values, so a Client edits them and nothing else.
+`templates/client/sandboxes/default.nix` reads the Sandboxes of a Client repo. It takes every `.nix` file in each Client folder, `sandboxes/<client>/<name>.nix`, so nothing is listed by hand. A private Client repo can hold several Clients, one folder each. Symlinks are skipped on purpose. Its marker is `# HOW-TO: add a Sandbox`. `templates/client/sandboxes/example-corp/example.nix` is the example Sandbox for Example Corp, with its `name`, `resources`, `workspace.localPath` and `agents`. Its fields are the arguments of `mkSandbox`. These are plain values, so a Client edits them and nothing else.
 
 ### The Client flake: `templates/client/flake.nix`
 
-This is the flake of the Client repo. Its `virtual-sandbox` input points at the framework repo. It calls `lib.mkSandbox` once for each Sandbox and merges the results into one set of outputs. The only line to edit is the input URL.
+This is the flake of the Client repo. Its `virtual-sandbox` input points at the framework repo. It stops evaluation when two Sandboxes share a name. It calls `lib.mkSandbox` once for each Sandbox and merges the results into one set of outputs. It also re-exports the framework's `apps`, so `nix run .#up` works in the Client repo. The only line to edit is the input URL.
 
 ### `mkSandbox`: `lib/default.nix`
 
-This function runs once for each Sandbox. It takes `name`, `resources`, `workspace` and the optional `agents`, `user` and `modules`. It returns three outputs for the Sandbox:
+This function runs once for each Sandbox. It takes `name`, `resources`, `workspace` and the optional `agents`, `user` and `modules`. It returns these outputs for the Sandbox:
 
 - `nixosConfigurations.<name>-microvm`: the guest system.
 - `packages.aarch64-darwin.<name>-microvm`: the VM runner.
 - `sandboxes.<name>`: plain data, such as the hostname and the Workspace path, that the mise tasks read with `nix eval`.
+- `checks.aarch64-darwin.<name>-microvm` and `checks.aarch64-darwin.<name>-sandbox`: the runner, and the Sandbox data as a JSON file. `nix flake check` in a Client repo runs both for every Sandbox.
 
 The guest is built from Base, then the Target module, then the `virtualSandbox.*` values of the Sandbox, then any extra modules from the Sandbox file. Evaluation fails when `workspace.localPath` is missing. The markers are `# HOW-TO: add a Sandbox` and `# HOW-TO: add a Target`.
 
@@ -81,9 +82,9 @@ It also points Base at the mount unit `run-bootstrap.mount` and at a `tailscale`
 
 microvm.nix builds the runner from the Target module. It is a directory that holds `bin/microvm-run`, the script that starts vfkit with the VM settings. The `up` task builds it with `nix build` and links it at `runner` in the Sandbox state folder (section 4).
 
-### The `up` task: `templates/client/.mise/tasks/up`
+### The `up` task: `tasks/up`
 
-`mise run up <sandbox> microvm` starts the VM on the Mac. It reads the Sandbox data with `nix eval`, writes the Bootstrap Secret, builds the runner, starts vfkit and waits for SSH on the tailnet. Section 3 gives the order of steps.
+`mise run up <sandbox> microvm` starts the VM on the Mac. `mise run` runs `nix run .#up` in the Client repo. That starts the copy of `up` that Nix built into the store from `tasks/`, at the framework revision pinned in the Client's `flake.lock`. The task reads the Sandbox data with `nix eval`, writes the Bootstrap Secret, builds the runner, starts vfkit and waits for SSH on the tailnet. Section 3 gives the order of steps.
 
 ### vfkit
 
@@ -91,7 +92,8 @@ vfkit is the Mac process that runs the VM on Apple's Virtualization framework. `
 
 ### Other framework files
 
-- `flake.nix` declares the inputs, the outputs and the formatter. Its marker is `# HOW-TO: update inputs`.
+- `flake.nix` declares the inputs, the outputs and the formatter. Its marker is `# HOW-TO: update inputs`. It also exports the task package as the apps `up`, `down`, `destroy` and `status`.
+- `tasks/default.nix` builds the four tasks and `_lib.sh` into one package, `client-tasks`, and puts jq on the PATH of each task.
 - `checks/base.nix` builds Base as a NixOS system for each Linux architecture, with a tmpfs root.
 - `checks/microvm.nix` builds the example runner and evaluates the example guest.
 
@@ -99,11 +101,11 @@ Both check files run in `nix flake check`.
 
 ### The other tasks: `down`, `destroy`, `status`, `_lib.sh`
 
-`down` stops the VM through `control.sock`, and kills vfkit if the VM does not answer. `destroy` logs a running guest out of the tailnet, runs `down` and then deletes the state folder. `status` prints `running` or `stopped` for each target. `_lib.sh` holds the shared helpers. These files sit in `templates/client/.mise/tasks/`.
+`down` stops the VM through `control.sock`, and kills vfkit if the VM does not answer. `destroy` logs a running guest out of the tailnet, runs `down` and then deletes the state folder. `status` prints `running` or `stopped` for each target. `_lib.sh` holds the shared helpers. These files sit in `tasks/`.
 
 ### Mac-side files: `templates/client/fnox.toml` and `templates/client/mise.toml`
 
-`fnox.toml` defines `TAILSCALE_AUTH_KEY`, which 1Password supplies. `up` reads it with `fnox get`. `mise.toml` installs fnox and jq on the Mac.
+`fnox.toml` defines `TAILSCALE_AUTH_KEY`, which 1Password supplies. `up` reads it with `fnox get`. `mise.toml` installs fnox and holds four thin tasks, one for each task in `tasks/`. Each one runs the matching flake app with `nix run`. The tasks get jq from their package, so the Mac installs no jq for them.
 
 ## 3. Boot and data flow
 
@@ -177,7 +179,7 @@ $EX '<EXPR>'
 Here `$EX` stands for:
 
 ```
-nix eval --impure --json --expr 'let f = builtins.getFlake (toString ./.); c = (f.lib.mkSandbox (import ./templates/client/sandboxes/example.nix)).nixosConfigurations.example-microvm.config; in <EXPR>'
+nix eval --impure --json --expr 'let f = builtins.getFlake (toString ./.); c = (f.lib.mkSandbox (import ./templates/client/sandboxes/example-corp/example.nix)).nixosConfigurations.example-microvm.config; in <EXPR>'
 ```
 
 `builtins.getFlake (toString ./.)` loads the framework repo as a flake. `mkSandbox` evaluates the example Sandbox. `.config` is the merged result from section 1, and `c` names it. `<EXPR>` is any Nix expression that reads `c`. `--json` prints plain values, such as strings, numbers and lists.

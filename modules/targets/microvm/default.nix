@@ -6,7 +6,7 @@
 # provider for a Terraform module. Base reads the options this file sets and
 # does not check which Target runs it.
 #
-# The Mac side is the `up` task in templates/client/.mise/tasks. It builds this
+# The Mac side is the `up` task in tasks/. It builds this
 # runner with `nix build`, then adds the host paths as runtime arguments: the
 # Workspace folder, the Bootstrap Secret folder and the Tool Cache image. The
 # guest's /nix/store is a read-only disk that microvm.nix builds.

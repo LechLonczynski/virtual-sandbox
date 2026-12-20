@@ -30,6 +30,7 @@ lib/                           mkSandbox and sizing mappers
 modules/base/                  Base NixOS module
 modules/targets/microvm/       microvm Target
 modules/targets/azure/         (Phase 2) azure Target
+tasks/                         Mac-side Sandbox tasks, exported as flake apps
 templates/client/              flake template for a Client repository
 terraform/                     (Phase 2) azure-sandbox Terraform module
 checks/                        flake checks

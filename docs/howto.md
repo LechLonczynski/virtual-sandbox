@@ -4,8 +4,8 @@ Recipes for common changes to a Sandbox. Each gives the goal, the file to edit a
 
 ## Two repositories
 
-- **Framework repo**: this repository, `virtual-sandbox`. It holds Base (`modules/base/`), the Targets (`modules/targets/`) and `lib.mkSandbox`.
-- **Client repo**: the private repository for one Client, made from `templates/client/`. Its `sandboxes/` folder holds one file per Sandbox, and its `.mise/tasks/` folder holds `up`, `down`, `destroy` and `status`.
+- **Framework repo**: this repository, `virtual-sandbox`. It holds Base (`modules/base/`), the Targets (`modules/targets/`), `lib.mkSandbox` and the Mac-side tasks in `tasks/`.
+- **Client repo**: the private repository for one Client, made from `templates/client/`. Its `sandboxes/<client>/` folder holds one file per Sandbox, and its `mise.toml` runs the framework's `up`, `down`, `destroy` and `status` tasks.
 
 Commands that start with `mise run` run in the Client repo.
 
@@ -20,7 +20,7 @@ Commands that start with `mise run` run in the Client repo.
 
 ## Rules for every recipe
 
-- A framework change reaches a Client's Sandboxes only after `nix flake update virtual-sandbox` in the Client repo. The Client pins the framework in its `flake.lock` until then.
+- A framework change reaches a Client's Sandboxes only after `nix flake update virtual-sandbox` in the Client repo. The Client pins the framework in its `flake.lock` until then. This includes the Mac-side tasks in `tasks/`.
 - A change in the Client's own Sandbox file needs only `down` and `up`.
 - Flakes see only files that git tracks. A new Sandbox file needs `git add` before `up`.
 - The apply command is `mise run down <sandbox> microvm && mise run up <sandbox> microvm`, where `<sandbox>` is the Sandbox name, such as `example`.
@@ -62,7 +62,7 @@ Commands that start with `mise run` run in the Client repo.
 
 **Goal:** a tool that one Sandbox installs with mise, a version manager like asdf or nvm.
 
-**Edit:** Client repo, `sandboxes/<sandbox>.nix`, the `agents` field. Its marker, `# HOW-TO: add an agent or CLI tool via mise`, is in the framework's `modules/base/mise.nix`.
+**Edit:** Client repo, `sandboxes/<client>/<sandbox>.nix`, the `agents` field. Its marker, `# HOW-TO: add an agent or CLI tool via mise`, is in the framework's `modules/base/mise.nix`.
 
 ```nix
   agents = {
@@ -162,7 +162,7 @@ Traffic from `tailscale0` is already accepted on every port. Which tailnet peers
 
 **Goal:** more or fewer vCPUs, more or less memory, or a different Tool Cache size.
 
-**Edit:** Client repo, `sandboxes/<sandbox>.nix`, the `resources` field. Markers: `# HOW-TO: change CPU, memory or disk` in the framework's `modules/targets/microvm/default.nix`, and `# HOW-TO: change how resources map to VM settings` in `lib/sizing.nix`.
+**Edit:** Client repo, `sandboxes/<client>/<sandbox>.nix`, the `resources` field. Markers: `# HOW-TO: change CPU, memory or disk` in the framework's `modules/targets/microvm/default.nix`, and `# HOW-TO: change how resources map to VM settings` in `lib/sizing.nix`.
 
 ```nix
   resources = {
@@ -182,9 +182,8 @@ Traffic from `tailscale0` is already accepted on every port. Which tailnet peers
 
 **Edit:** Client repo.
 
-1. Copy `sandboxes/example.nix` to `sandboxes/<name>.nix`. Set `name` (letters, digits, `_` or `-`), `resources`, `workspace.localPath` and `agents`.
-2. Add `(import ./<name>.nix)` to the list in `sandboxes/default.nix`. Its marker is `# HOW-TO: add a Sandbox`.
-3. Run `git add sandboxes/<name>.nix sandboxes/default.nix`.
+1. Copy `sandboxes/example-corp/example.nix` to `sandboxes/<client>/<name>.nix`, where `<client>` is the Client's folder, and set `name` (letters, digits, `_` or `-`), `resources`, `workspace.localPath` and `agents`.
+2. Run `git add sandboxes/<client>/<name>.nix`. Every `.nix` file in a Client folder is read, so `sandboxes/default.nix` needs no change.
 
 **Apply:** run `mise run up <name> microvm`. Run `up` once for each Sandbox that should run. `up` checks only the other targets of the same Sandbox. Each Sandbox has its own hostname `sandbox-<name>`, its own state folder under `~/.local/state/virtual-sandbox/<name>/`, its own Tool Cache image, and a MAC address derived from its name.
 
@@ -211,13 +210,13 @@ The tasks do not check that two Sandboxes use the same `workspace.localPath`. Gi
 
 `device` is the share's tag, and the same tag must appear in the `up` task. `/mnt/data` is the path in the guest.
 
-**Edit, Mac side:** Client repo, `.mise/tasks/up`. Add a `--device` line with the same tag, next to the two existing ones in the `nohup script` command. The Mac folder must exist before `up` runs. The Client's copy of `up` comes from the template, so make this change there:
+**Edit, Mac side:** framework repo, `tasks/up`. Add a `--device` line with the same tag, next to the existing `--device` lines in the `nohup script` command. The Mac folder must exist before `up` runs:
 
 ```bash
 		--device "virtio-fs,sharedDir=/Users/you/Data,mountTag=data" \
 ```
 
-**Apply:** if the `fileSystems` entry is in the framework, update the framework in the Client repo first. Then run `down` and `up`.
+**Apply:** the `tasks/up` edit is a framework change, so update the framework in the Client repo first. Then run `down` and `up`.
 
 **Verify:** in `ssh sandbox-<sandbox>`, run `findmnt /mnt/data`, which shows a `virtiofs` mount. A file written under `/mnt/data` appears in the Mac folder. The default Sandbox uid matches the first macOS user, so the files keep their owner.
 

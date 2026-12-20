@@ -4,7 +4,7 @@
 # repos it uses, and `outputs` are what it builds.
 #
 # Who reads it: anyone who wants to see how a Sandbox becomes a VM. Add Sandboxes
-# in sandboxes/ instead.
+# in sandboxes/<client>/.
 {
   description = "Client repository with Sandbox definitions";
 
