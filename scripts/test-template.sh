@@ -14,6 +14,7 @@ git init -q
 git add -A
 nix flake lock --allow-dirty-locks --override-input virtual-sandbox "git+file://$REPO"
 nix eval --json .#sandboxes.example
+nix flake check --no-build
 nix build --dry-run .#packages.aarch64-darwin.example-microvm
 tasks_out=$(nix build --no-link --print-out-paths "$REPO#client-tasks")
 XDG_STATE_HOME="$tmp/state" MISE_PROJECT_ROOT=$tmp "$tasks_out/bin/status" example | grep -qx 'example microvm stopped'

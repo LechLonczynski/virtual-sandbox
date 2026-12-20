@@ -11,6 +11,9 @@
 #   nixosConfigurations."example-microvm": the NixOS system for the guest.
 #   packages.aarch64-darwin."example-microvm": the VM runner that `up` builds.
 #   sandboxes.example: plain data that the mise tasks read (hostname, user, sizes).
+#   checks.aarch64-darwin."example-microvm" and "example-sandbox": the runner and
+#   the Sandbox data as JSON, so `nix flake check` in a Client repo evaluates every
+#   Sandbox's data and builds its runner.
 {
   self,
   nixpkgs,
@@ -22,7 +25,7 @@ in
 {
   # HOW-TO: add a Sandbox
   #   Each Sandbox is one file in the Client repo's `sandboxes/` folder. The file
-  #   calls this function with its values. Start from `sandboxes/example.nix`.
+  #   calls this function with its values. Start from `sandboxes/example-corp/example.nix`.
   mkSandbox =
     {
       name,
@@ -64,6 +67,16 @@ in
         ]
         ++ modules;
       };
+
+      # Plain data read by the mise tasks. No NixOS options are involved.
+      sandbox = {
+        inherit name;
+        hostname = "sandbox-${name}";
+        user = system.config.virtualSandbox.user.name;
+        workspace.localPath = workspace.localPath;
+        targets = builtins.attrNames targets;
+        microvm.toolCacheSizeGiB = (sizing.microvm resources).toolCacheSizeGiB;
+      };
     in
     # Fails evaluation when a Sandbox has no Workspace path.
     assert nixpkgs.lib.assertMsg (workspace ? localPath) "mkSandbox: workspace.localPath is required";
@@ -72,14 +85,10 @@ in
 
       packages.aarch64-darwin."${name}-microvm" = system.config.microvm.declaredRunner;
 
-      # Plain data read by the mise tasks. No NixOS options are involved.
-      sandboxes.${name} = {
-        inherit name;
-        hostname = "sandbox-${name}";
-        user = system.config.virtualSandbox.user.name;
-        workspace.localPath = workspace.localPath;
-        targets = builtins.attrNames targets;
-        microvm.toolCacheSizeGiB = (sizing.microvm resources).toolCacheSizeGiB;
-      };
+      sandboxes.${name} = sandbox;
+
+      checks.aarch64-darwin."${name}-microvm" = system.config.microvm.declaredRunner;
+      checks.aarch64-darwin."${name}-sandbox" =
+        nixpkgs.legacyPackages.aarch64-darwin.writeText "${name}-sandbox.json" (builtins.toJSON sandbox);
     };
 }

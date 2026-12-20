@@ -17,7 +17,7 @@ in
     assert nixpkgs.lib.assertMsg (
       discovered == [ exampleArgs ]
     ) "template discovery must find exactly the example Sandbox";
-    example.packages.aarch64-darwin.example-microvm;
+    example.checks.aarch64-darwin.example-microvm;
 
   x86_64-linux.example-eval = nixpkgs.legacyPackages.x86_64-linux.writeText "example-eval" (
     builtins.toJSON {
