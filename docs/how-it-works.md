@@ -41,7 +41,7 @@ The order below is the order a change flows: Client Sandbox file, then `mkSandbo
 
 ### The Client flake: `templates/client/flake.nix`
 
-This is the flake of the Client repo. Its `virtual-sandbox` input points at the framework repo. It stops evaluation when two Sandboxes share a name. It calls `lib.mkSandbox` once for each Sandbox and merges the results into one set of outputs. It also re-exports the framework's `apps`, so `nix run .#up` works in the Client repo. The only line to edit is the input URL.
+This is the flake of the Client repo. Its `virtual-sandbox` input points at the framework repo. It stops evaluation when two Sandboxes share a name. It calls `lib.mkSandbox` once for each Sandbox and merges the results into one set of outputs. It also re-exports the framework's `apps`, so `nix run .#up` works in the Client repo. The input already points at `github:LechLonczynski/virtual-sandbox`, so nothing in the file needs editing.
 
 ### `mkSandbox`: `lib/default.nix`
 

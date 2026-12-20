@@ -5,7 +5,7 @@ Recipes for common changes to a Sandbox. Each gives the goal, the file to edit a
 ## Two repositories
 
 - **Framework repo**: this repository, `virtual-sandbox`. It holds Base (`modules/base/`), the Targets (`modules/targets/`), `lib.mkSandbox` and the Mac-side tasks in `tasks/`.
-- **Client repo**: the private repository for one Client, made from `templates/client/`. Its `sandboxes/<client>/` folder holds one file per Sandbox, and its `mise.toml` runs the framework's `up`, `down`, `destroy` and `status` tasks.
+- **Client repo**: a private repository for one or more Clients, made from `templates/client/`. Its `sandboxes/<client>/` folders hold one file per Sandbox, and its `mise.toml` runs the framework's `up`, `down`, `destroy` and `status` tasks.
 
 Commands that start with `mise run` run in the Client repo.
 
