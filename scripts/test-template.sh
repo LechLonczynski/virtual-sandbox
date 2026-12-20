@@ -17,4 +17,5 @@ nix eval --json .#sandboxes.example
 nix flake check --no-build
 nix build --dry-run .#packages.aarch64-darwin.example-microvm
 tasks_out=$(nix build --no-link --print-out-paths "$REPO#client-tasks")
-XDG_STATE_HOME="$tmp/state" MISE_PROJECT_ROOT=$tmp "$tasks_out/bin/status" example | grep -qx 'example microvm stopped'
+status_out=$(XDG_STATE_HOME="$tmp/state" MISE_PROJECT_ROOT=$tmp "$tasks_out/bin/status" example)
+grep -qx 'example microvm stopped' <<<"$status_out"
