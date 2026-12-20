@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Helpers for the local Sandbox tasks. Sourced by the tasks, not executed.
 #
+# tasks/default.nix packages this file with the tasks. A Client repo runs them
+# through `nix run` from its mise.toml.
+#
 # These run on the Mac only. They read the VM state from vfkit's REST API on a Unix
 # socket, read the Sandbox data from the Client flake, and write the SSH config.
 # Nothing here runs inside the guest.

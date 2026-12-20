@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-#MISE description="Start a Sandbox target"
-#USAGE arg "<sandbox>"
-#USAGE arg "<target>"
 set -euo pipefail
 #
 # Starts one Sandbox target on the Mac: `mise run up <sandbox> <target>`.
@@ -15,8 +12,8 @@ set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=_lib.sh
 source "$(dirname "$0")/_lib.sh"
 
-sandbox=${usage_sandbox:-${1:-}}
-target=${usage_target:-${2:-}}
+sandbox=${1:-}
+target=${2:-}
 [[ -n $sandbox && -n $target ]] || die "usage: mise run up <sandbox> <target>"
 check_sandbox "$sandbox"
 check_target "$target"

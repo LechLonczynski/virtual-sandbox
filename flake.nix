@@ -38,6 +38,8 @@
   #   nixosModules: `base` for every Sandbox, `target-microvm` for the microvm Target.
   #   lib.mkSandbox: turns a Sandbox definition into guest systems and Sandbox data.
   #   templates.client: the starter Client repo, used by `nix flake init -t`.
+  #   packages.client-tasks: the Mac-side Sandbox tasks as one package, see tasks/.
+  #   apps: `up`, `down`, `destroy` and `status`, run by a Client repo with `nix run`.
   #   formatter: nixfmt, used by `nix fmt` (aarch64-darwin only).
   #   checks: run by `nix flake check`.
   outputs =
@@ -73,6 +75,16 @@
         };
         default = self.templates.client;
       };
+
+      packages.aarch64-darwin.client-tasks = import ./tasks {
+        pkgs = nixpkgs.legacyPackages.aarch64-darwin;
+      };
+
+      apps.aarch64-darwin = nixpkgs.lib.genAttrs [ "up" "down" "destroy" "status" ] (task: {
+        type = "app";
+        program = "${self.packages.aarch64-darwin.client-tasks}/bin/${task}";
+        meta.description = "Sandbox task ${task}, run from a Client repo via mise";
+      });
 
       formatter.aarch64-darwin = nixpkgs.legacyPackages.aarch64-darwin.nixfmt-rfc-style;
 

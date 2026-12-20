@@ -16,6 +16,9 @@
     let
       lib = virtual-sandbox.inputs.nixpkgs.lib;
     in
+    # The framework's task apps are re-exported so `nix run .#up` works in this repo.
     # mkSandbox runs once for each Sandbox file. The results are merged into one set of outputs.
-    lib.foldl' lib.recursiveUpdate { } (map virtual-sandbox.lib.mkSandbox (import ./sandboxes));
+    lib.recursiveUpdate { inherit (virtual-sandbox) apps; } (
+      lib.foldl' lib.recursiveUpdate { } (map virtual-sandbox.lib.mkSandbox (import ./sandboxes))
+    );
 }

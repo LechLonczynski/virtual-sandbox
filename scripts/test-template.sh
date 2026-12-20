@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO=$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)
-TASKS="$REPO/templates/client/.mise/tasks"
+TASKS="$REPO/tasks"
 shellcheck -x "$TASKS/_lib.sh" "$TASKS/up" "$TASKS/down" "$TASKS/destroy" "$TASKS/status"
 
 tmp=$(mktemp -d)
@@ -15,3 +15,5 @@ git add -A
 nix flake lock --allow-dirty-locks --override-input virtual-sandbox "git+file://$REPO"
 nix eval --json .#sandboxes.example
 nix build --dry-run .#packages.aarch64-darwin.example-microvm
+tasks_out=$(nix build --no-link --print-out-paths "$REPO#client-tasks")
+XDG_STATE_HOME="$tmp/state" MISE_PROJECT_ROOT=$tmp "$tasks_out/bin/status" example | grep -qx 'example microvm stopped'

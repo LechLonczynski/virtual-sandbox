@@ -1,7 +1,39 @@
-# Mac-side tools for this Client repo, installed by mise. fnox reads the Tailscale
-# auth key from 1Password, and jq parses the JSON that the tasks read.
+# Mac-side tools and tasks for this Client repo. The tasks come from the framework
+# revision pinned in flake.lock; `nix flake update virtual-sandbox` moves them.
+# fnox reads the Tailscale auth key from 1Password.
 # Agents for a Sandbox do not go here. They go in the `agents` field of a Sandbox
 # file, because they install inside the guest.
 [tools]
 fnox = "latest"
-jq = "latest"
+
+[tasks.up]
+description = "Start a Sandbox target"
+usage = '''
+arg "<sandbox>"
+arg "<target>"
+'''
+run = 'nix run "$MISE_PROJECT_ROOT#up" -- {{arg(name="sandbox")}} {{arg(name="target")}}'
+
+[tasks.down]
+description = "Stop a Sandbox target"
+usage = '''
+arg "<sandbox>"
+arg "<target>"
+'''
+run = 'nix run "$MISE_PROJECT_ROOT#down" -- {{arg(name="sandbox")}} {{arg(name="target")}}'
+
+[tasks.destroy]
+description = "Stop a Sandbox target and delete its local state"
+usage = '''
+arg "<sandbox>"
+arg "<target>"
+'''
+run = 'nix run "$MISE_PROJECT_ROOT#destroy" -- {{arg(name="sandbox")}} {{arg(name="target")}}'
+
+[tasks.status]
+description = "Show whether each Sandbox target is running"
+usage = '''
+arg "<sandbox>"
+arg "[target]"
+'''
+run = 'nix run "$MISE_PROJECT_ROOT#status" -- {{arg(name="sandbox")}} {{arg(name="target", default="")}}'
