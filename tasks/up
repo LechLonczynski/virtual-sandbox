@@ -7,6 +7,9 @@ set -euo pipefail
 # `nix build`, writes the Bootstrap Secret when the Sandbox joins the tailnet and
 # starts vfkit. Its files go under ~/.local/state/virtual-sandbox/<sandbox>/.
 #
+# With access.ssh, it reads the public key named by access.ssh.key from 1Password and
+# passes it to the guest through the Bootstrap share.
+#
 # It waits once per access switch that is on: with access.ssh, for the guest's
 # DHCP lease on the VM network and SSH on that address; with access.tailscale, for
 # SSH on the tailnet. Then it writes ~/.ssh/config.d/virtual-sandbox-<sandbox>.
@@ -30,6 +33,7 @@ cache_gib=$(meta_get "$meta" '.microvm.toolCacheSizeGiB')
 mac=$(meta_get "$meta" '.microvm.mac')
 tailscale=$(meta_get "$meta" '.access.tailscale')
 ssh_on=$(meta_get "$meta" '.access.ssh')
+key_ref=$(meta_get "$meta" '.ssh.key')
 
 while read -r other; do
 	if [[ $other != "$target" ]] && target_running "$sandbox" "$other"; then
@@ -47,15 +51,12 @@ fi
 
 # The record before this boot is kept so that wait_lease can tell a new lease from
 # the one left by the previous boot.
-pubfiles=()
+pubfile=""
 old_lease=""
 if [[ $ssh_on == true ]]; then
 	sock=$(op_agent_sock)
 	[[ -S $sock ]] || die "1Password SSH agent socket not found at $sock; enable it in 1Password > Settings > Developer (Use the SSH agent)"
-	pubfile_list=$(ssh_pubkey_files "$STATE" "$meta")
-	while IFS= read -r file; do
-		pubfiles+=("$file")
-	done <<<"$pubfile_list"
+	pubfile=$(ssh_pubkey_file "$STATE" "$key_ref")
 	old_lease=$(lease_record "$mac" || true)
 fi
 
@@ -78,14 +79,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The Bootstrap Secret is the Tailscale auth key from fnox, written to a folder
-# that vfkit shares into the guest at /run/bootstrap. The folder is always shared,
-# and the key is written only when access.tailscale is on. The folder is removed
-# once the guest is ready, and on exit or by `down`.
+# The Bootstrap folder is shared into the guest at /run/bootstrap. It holds the
+# Tailscale auth key (the Bootstrap Secret, from fnox, with access.tailscale) and the
+# SSH public key (with access.ssh). The folder is always shared and is removed once
+# the guest is ready, and on exit or by `down`.
 (
 	umask 077
 	rm -rf "$STATE/bootstrap"
 	mkdir -p "$STATE/bootstrap"
+	if [[ $ssh_on == true ]]; then
+		install -m 0444 "$pubfile" "$STATE/bootstrap/ssh-authorized-keys"
+	fi
 	if [[ $tailscale == true ]]; then
 		cd "$MISE_PROJECT_ROOT"
 		fnox get TAILSCALE_AUTH_KEY >"$STATE/bootstrap/tailscale-authkey"
@@ -142,7 +146,7 @@ if ((ready == 0)); then
 fi
 rm -rf "$STATE/bootstrap"
 if [[ $ssh_on == true ]]; then
-	write_ssh_config "$sandbox" "$hostname" "$user" "$ip" "${pubfiles[@]}"
+	write_ssh_config "$sandbox" "$hostname" "$user" "$ip" "$pubfile"
 else
 	write_ssh_config "$sandbox" "$hostname" "$user"
 fi

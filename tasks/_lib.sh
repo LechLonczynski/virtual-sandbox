@@ -151,20 +151,29 @@ wait_lease() {
 	done
 }
 
-# Writes each access.ssh.authorizedKeys entry to <state>/ssh/<i>.pub and prints the
-# paths, one per line. ssh-keygen rejects an entry that is not a public key.
-ssh_pubkey_files() {
-	local state=$1 meta=$2 i=0 key file
+# Prints the public key of the 1Password SSH Key item named by <ref>, op://<vault>/<item>.
+# The key is public, so `op` reads it directly and fnox is not involved.
+op_public_key() {
+	local ref=$1 key
+	[[ $ref =~ ^op://([^/]+)/([^/]+)$ ]] || return 1
+	key=$(op item get "${BASH_REMATCH[2]}" --vault "${BASH_REMATCH[1]}" --fields 'label=public key') || return 1
+	key=${key%"${key##*[![:space:]]}"}
+	[[ -n $key ]] || return 1
+	printf '%s\n' "$key"
+}
+
+# Writes the public key of the item named by <ref> to <state>/ssh/key.pub and prints
+# the path. ssh-keygen rejects an item that holds something other than a public key.
+ssh_pubkey_file() {
+	local state=$1 ref=$2 key file
+	key=$(op_public_key "$ref") || die "cannot read the public key of $ref from 1Password; unlock 1Password and check that the item exists and is an SSH Key"
 	rm -rf "$state/ssh"
 	umask 077
 	mkdir -p "$state/ssh"
-	while IFS= read -r key; do
-		file="$state/ssh/$i.pub"
-		printf '%s\n' "$key" >"$file"
-		ssh-keygen -lf "$file" >/dev/null 2>&1 || die "access.ssh.authorizedKeys entry $i is not a public key"
-		printf '%s\n' "$file"
-		i=$((i + 1))
-	done < <(meta_get "$meta" '.ssh.authorizedKeys[]')
+	file="$state/ssh/key.pub"
+	printf '%s\n' "$key" >"$file"
+	ssh-keygen -lf "$file" >/dev/null 2>&1 || die "$ref does not hold an SSH public key"
+	printf '%s\n' "$file"
 }
 
 # Writes the host entry for `ssh <hostname>`. Host key checking is off and known
