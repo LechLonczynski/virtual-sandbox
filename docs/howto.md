@@ -143,16 +143,16 @@ The timer starts the service of the same name. The `environment` attribute sets 
 
 **Goal:** let traffic reach a port in the guest, or accept all traffic on an interface.
 
-**Edit:** framework repo, `modules/base/tailscale.nix`, marker `# HOW-TO: open a port or trust an interface`. Add the port in the first block of that file. Add the interface to the existing `trustedInterfaces` list:
+**Edit:** framework repo, `modules/base/default.nix`, marker `# HOW-TO: open a port or trust an interface`. Add the port and the interface in the block under that marker:
 
 ```nix
-    networking.firewall.allowedTCPPorts = [ 8080 ];
-    networking.firewall.trustedInterfaces = [ "tailscale0" "eth1" ];
+  networking.firewall.allowedTCPPorts = [ 8080 ];
+  networking.firewall.trustedInterfaces = [ "eth1" ];
 ```
 
 For one Sandbox, put the same two settings in its `modules` list.
 
-Traffic from `tailscale0` is already accepted on every port. Which tailnet peers can connect is still decided by [tailnet-policy.md](tailnet-policy.md). `allowedTCPPorts` opens a port on every interface, and trusting an interface accepts all of its traffic. Find interface names with `ip -br link` in the guest.
+Port 22 for local SSH is opened by `ssh.nix` when `access.ssh` is on. With `access.tailscale` on, `tailscale.nix` already trusts `tailscale0`, so traffic from the tailnet is accepted on every port. Which tailnet peers can connect is still decided by [tailnet-policy.md](tailnet-policy.md). `allowedTCPPorts` opens a port on every interface, and trusting an interface accepts all of its traffic. Find interface names with `ip -br link` in the guest.
 
 **Apply:** for the framework edit, update the framework in the Client repo first. Then run the apply command.
 
@@ -252,9 +252,13 @@ No marker applies to this recipe.
 
 **Read the boot log:** `~/.local/state/virtual-sandbox/<sandbox>/console.log` holds the output of vfkit and the guest. When `up` fails during boot, it names this file. `tail -n 100` shows the end of it.
 
-**Read the guest's units:** in `ssh sandbox-<sandbox>`, run `systemctl status tailscaled-autoconnect`, then `sudo journalctl -b -u tailscaled-autoconnect`. `-b` limits the output to the current boot. `sudo` needs no password for the Sandbox user, because Base sets `security.sudo.wheelNeedsPassword = false`. Other units from Base are `tailscaled`, `tailscaled-first-login-restart` and `rex`, the Rex server.
+**Read the guest's units:** in `ssh sandbox-<sandbox>`, run `systemctl status tailscaled-autoconnect`, then `sudo journalctl -b -u tailscaled-autoconnect`. This applies with `access.tailscale` on. `-b` limits the output to the current boot. `sudo` needs no password for the Sandbox user, because Base sets `security.sudo.wheelNeedsPassword = false`. Other units from Base are `rex`, the Rex server, always; `tailscaled` and `tailscaled-first-login-restart` with `access.tailscale`; and `sshd` and `sandbox-ssh-key` with `access.ssh`. `sandbox-ssh-key` copies the public key from the Bootstrap share to `/run/sandbox-ssh` before `sshd` starts. If the key is missing there, the unit did not run, so check `systemctl status sandbox-ssh-key` and `cat /run/sandbox-ssh/authorized_keys.d/<user>`.
 
-**Check Rex:** `rex -S ssh://<user>@sandbox-<sandbox>/run/rex/server.sock`. `up` prints this address when it finishes.
+**Check the address:** with `access.ssh` on, the guest's address comes from the Mac's DHCP lease file. On the Mac, run `grep -A4 'name=sandbox-<sandbox>' /var/db/dhcpd_leases`. The `ip_address` line is the address `up` writes into the SSH entry, and `ssh sandbox-<sandbox>` connects to it.
+
+**`Permission denied (publickey)`:** check that `cat ~/.local/state/virtual-sandbox/<sandbox>/ssh/key.pub` matches the item in 1Password, and that `SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ssh-add -L` lists it. If the item is not listed, see `agent.toml` in recipe 13.
+
+**Check Rex:** `rex -S ssh://<user>@sandbox-<sandbox>/run/rex/server.sock`. `up` prints this address when it finishes, as `Connect (ssh)`.
 
 **Rebuild after a bad change:** `up` runs `nix build` before it starts the VM, so a broken Nix file fails there, and the error names the file and the line. To check a change without starting the VM, run `nix build --no-link --show-trace .#<sandbox>-microvm` in the Client repo. Fix the file, then run `down` and `up`. To undo a change, revert the file in git, then run `down` and `up`.
 
@@ -266,11 +270,11 @@ Edits made in the guest, such as a file in `/etc`, are lost on the next boot. Ma
 
 **Run:** `mise run destroy <sandbox> microvm`, then `mise run up <sandbox> microvm`.
 
-**What it deletes:** the folder `~/.local/state/virtual-sandbox/<sandbox>/`. It holds the Tool Cache image, which contains the mise installs and the Tailscale state. It also holds the VM runner, `console.log` and the control socket. If the guest is running, `destroy` logs it out of the tailnet first, then stops it.
+**What it deletes:** the folder `~/.local/state/virtual-sandbox/<sandbox>/`. It holds the Tool Cache image, which contains the mise installs and the Tailscale state. It also holds the VM runner, `console.log` and the control socket. If the guest is running, `destroy` logs it out of the tailnet first (with `access.tailscale` on), then stops it.
 
 **What it keeps:** the Workspace folder on the Mac, the file `~/.ssh/config.d/virtual-sandbox-<sandbox>`, and the Sandbox file in the Client repo.
 
-**Tailnet machine:** if the old machine is still listed, `destroy` prints a line that says to remove `sandbox-<sandbox>` in the Tailscale admin console. Remove it under Machines. The next `up` registers a new node.
+**Tailnet machine:** With `access.tailscale` on (the default), if the old machine is still listed, `destroy` prints a line that says to remove `sandbox-<sandbox>` in the Tailscale admin console. Remove it under Machines. The next `up` registers a new node.
 
 **Verify:** `mise run status <sandbox> microvm` prints `running`, and the Tailscale admin console lists one machine for the Sandbox.
 
@@ -282,6 +286,7 @@ Edits made in the guest, such as a file in `/etc`, are lost on the next boot. Ma
 
 - The iPad is on the tailnet as the user's own device: the Tailscale app is installed, signed in to the user's account, and connected. Rex for iOS reaches the Sandbox through it; when the Tailscale app is switched off, the connection drops. Rex for iOS also has its own Tailscale setting (Settings > Tailscale); that path has not been verified here.
 - In the Tailscale admin console, MagicDNS and HTTPS certificates are on (DNS page).
+- `access.tailscale` is on for the Sandbox (the default). With it off, the Sandbox has no tailnet node and no HTTPS address.
 - The tailnet policy allows the user to reach `tag:sandbox:443`. See [Tailnet policy](tailnet-policy.md).
 
 **Edit:** none. The Sandbox publishes Rex on port 443 of its tailnet node with Tailscale Serve. Its marker, `# HOW-TO: change how Rex is reached over the tailnet`, is in the framework's `modules/base/rex.nix`.
@@ -301,3 +306,44 @@ ssh sandbox-<sandbox> 'systemctl status rex-tailscale-serve; journalctl -u rex-t
 ```
 
 `-b` limits the log to the current boot. The unit is `active` when Serve maps `https://sandbox-<sandbox>.<tailnet>.ts.net` to Rex's socket.
+
+## 13. Choose how a Sandbox is reached (local SSH, tailnet, or both)
+
+**Goal:** choose which ways the Mac reaches a Sandbox: over local SSH on the VM network, over the tailnet, or over both. Both are on by default.
+
+**Edit:** Client repo, `sandboxes/<client>/<sandbox>.nix`, the `access` field. Its marker, `# HOW-TO: choose how a Sandbox is reached`, is in the framework's `modules/base/options.nix`, above the option.
+
+```nix
+  access = {
+    tailscale.enable = true;
+    ssh.enable = true;
+    ssh.key = "op://<vault>/<item>";
+  };
+```
+
+The three combinations:
+
+- **Both** (the default): `tailscale.enable` and `ssh.enable` are on. The Sandbox needs `access.ssh.key` and the `TAILSCALE_AUTH_KEY` reference in `fnox.toml`. Reached by `ssh sandbox-<sandbox>`, by `rex -S ssh://…`, and by the HTTPS address and Tailscale SSH.
+- **Local only**: `tailscale.enable = false`. The Sandbox needs no auth key and no fnox entry, and `up` never reads fnox. Reached by `ssh sandbox-<sandbox>` and `rex -S ssh://…` only. The HTTPS address and the iPad path do not exist.
+- **Tailnet only**: `ssh.enable = false`. The key is not read, so `ssh.key` can be removed. Reached over the tailnet only, by Tailscale SSH and the HTTPS address.
+
+Setting both switches to `false` fails the build with an assertion.
+
+**The SSH key:** the Sandbox's key is an SSH Key item in 1Password.
+
+1. Create an SSH Key item in 1Password for the Sandbox. Its public key is in the `public key` field, which `up` reads.
+2. Turn on 1Password → Settings → Developer → **Use the SSH agent**.
+3. If the item is not in the Personal or Private vault, list it in `~/.config/1Password/ssh/agent.toml`. The agent serves keys from the Personal or Private vault only, unless that file lists others. Once the file exists, the agent serves only the entries it lists, so add the Personal or Private vault as its own entry too if its keys are still needed:
+
+   ```toml
+   [[ssh-keys]]
+   vault = "Private"
+   ```
+
+4. Set `access.ssh.key = "op://<vault>/<item>"` in the Sandbox file.
+
+`up` needs 1Password unlocked whenever `access.ssh` is on, even with `access.tailscale` off.
+
+**Apply:** `down` and `up`, as in the apply command in the rules above. `up` reads the public key and passes it to the guest at boot, so a fresh boot brings it back.
+
+**Verify:** `ssh sandbox-<sandbox> hostname` prints `sandbox-<sandbox>` with no password prompt. With `access.ssh` on, `mise run status <sandbox> microvm` prints `running (<ip>)`, and `up` prints `ssh sandbox-<sandbox>   # <ip> on the VM network`. The `rex -S ssh://…` form uses the same `sandbox-<sandbox>` entry.

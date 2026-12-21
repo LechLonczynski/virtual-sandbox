@@ -15,6 +15,7 @@ The setup installs, in this order:
 - **mise**: installs the tools this repository uses.
 - **1Password app and `op`**: the vault that holds the Bootstrap Secret.
 - **fnox**: reads the Bootstrap Secret from 1Password.
+- **1Password SSH agent**: holds the Sandbox's SSH key, which `ssh` uses for local SSH.
 - **Tailscale**: the tailnet the Mac uses to reach a Sandbox.
 - **Rex**: connects the Mac to Sandbox sessions.
 - **SSH config include**: loads the per-Sandbox host entries.
@@ -271,7 +272,19 @@ mise install
    fnox --version
    ```
 
+5. Set up the SSH key for Sandboxes:
+   - Turn on **Use the SSH agent** under Settings → Developer.
+   - Create an SSH Key item for the Sandboxes.
+   - List it in `~/.config/1Password/ssh/agent.toml`, unless it is in the Personal or Private vault. Once that file exists, the agent serves only the entries it lists.
+   - Check that the agent serves the key:
+
+     ```sh
+     SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ssh-add -L
+     ```
+
 ## 8. Tailscale
+
+Needed for Sandboxes with `access.tailscale` on (the default).
 
 1. Install the Tailscale app and sign in to your tailnet.
 2. Make sure the `tailscale` command is on `PATH`. If it is missing, enable the command-line tool in the Tailscale app's settings.
@@ -315,6 +328,8 @@ grep -n '^Include config.d/\*' ~/.ssh/config
 
 ## 11. Tailnet policy and Bootstrap Secret
 
+Needed for Sandboxes with `access.tailscale` on (the default).
+
 Apply the rules in [docs/tailnet-policy.md](docs/tailnet-policy.md). That page also describes how to create the tagged, reusable, preauthorized, non-ephemeral Bootstrap Secret and store it in 1Password. This guide does not repeat its content.
 
 Check that the Bootstrap Secret can be read:
@@ -339,5 +354,6 @@ op read 'op://<vault>/<item>/credential' >/dev/null && echo ok
 | Rex | `rex --version` | a version number |
 | SSH include | `grep -n '^Include config.d/\*' ~/.ssh/config` | the `Include` line with its line number |
 | Bootstrap Secret | `op read 'op://<vault>/<item>/credential' >/dev/null && echo ok` | `ok` |
+| 1Password SSH agent | `ls ~/Library/Group\ Containers/2BUA8C4S2C.com.1password/t/agent.sock` | the socket path, no error |
 
 Running a Sandbox is covered by the Client template once it is available. See the Status section of [README.md](README.md).

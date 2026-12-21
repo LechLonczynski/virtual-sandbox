@@ -1,6 +1,6 @@
 # Tailnet policy
 
-Every Sandbox joins the tailnet as a node tagged `tag:sandbox`. The policy below lets only the user reach those nodes, and lets Sandboxes reach nothing on the tailnet. Merge the snippet into your existing policy file in the Tailscale admin console. Replace `you@example.com` with your own login.
+Every Sandbox with `access.tailscale` on (the default) joins the tailnet as a node tagged `tag:sandbox`. The policy below lets only the user reach those nodes, and lets Sandboxes reach nothing on the tailnet. Merge the snippet into your existing policy file in the Tailscale admin console. Replace `you@example.com` with your own login.
 
 ```hujson
 {

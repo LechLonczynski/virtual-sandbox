@@ -29,5 +29,5 @@ Downloaded tools and agents kept between boots of one Sandbox only to save time.
 _Avoid_: state volume, persistent home
 
 **Bootstrap Secret**:
-A credential a Sandbox needs before anyone can log into it, such as its network join key. It is the only credential delivered automatically. All others come from interactive logins.
+A credential a Sandbox needs before anyone can log into it, such as its network join key. It is the only credential delivered automatically. All others come from interactive logins. A Sandbox that does not join the tailnet has none; the Bootstrap share then carries only the SSH public key.
 _Avoid_: seed, initial secret

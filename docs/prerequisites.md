@@ -30,13 +30,14 @@ The microVM hypervisor, vfkit, comes from nixpkgs through the runner built by th
   mise use -g fnox
   ```
 
-- **1Password app and `op`**: install the 1Password app. In its settings, under Developer, enable "Integrate with 1Password CLI" so that `op` works. `fnox` reads the Bootstrap Secret through the 1Password provider.
+- **1Password app and `op`**: install the 1Password app. In its settings, under Developer, enable "Integrate with 1Password CLI" so that `op` works. `fnox` reads the Bootstrap Secret through the 1Password provider, with `access.tailscale` on. `up` reads the Sandbox's SSH public key with `op`, with `access.ssh` on.
 
 ## Networking and access
 
-- **Tailscale** on the Mac: install the app and sign in to your tailnet. The Mac is the only device that connects to Sandboxes.
+- **Tailscale** on the Mac: install the app and sign in to your tailnet. Needed by Sandboxes with `access.tailscale` on (the default). The Mac is the only device that connects to Sandboxes.
+- **1Password SSH agent** on the Mac, for Sandboxes with `access.ssh` on (the default): in 1Password, under Developer, turn on **Use the SSH agent**. The Sandbox's key is an SSH Key item. `ssh` reaches it through the agent socket at `~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock`. The agent serves keys from the Personal or Private vault only, unless `~/.config/1Password/ssh/agent.toml` lists others. Once that file exists, only the entries it lists are served. See [SETUP.md](../SETUP.md) section 7.
 - **Rex** on the Mac: install the Rex app so that the `rex` command is on the Mac's `PATH`. Clients connect with `rex -S ssh://<user>@sandbox-<name>/run/rex/server.sock`. The socket path selects the system Rex server on the Sandbox; without it, Rex starts the login user's personal server instead.
-- **SSH config**: each Sandbox writes its own file to `~/.ssh/config.d/virtual-sandbox-<sandbox>`. Create the directory and include it at the top of `~/.ssh/config`:
+- **SSH config**: each Sandbox writes its own file to `~/.ssh/config.d/virtual-sandbox-<sandbox>`. With `access.ssh` on, the file also holds the guest's address and the agent socket. Create the directory and include it at the top of `~/.ssh/config`:
 
   ```sh
   mkdir -p ~/.ssh/config.d
@@ -47,4 +48,4 @@ The microVM hypervisor, vfkit, comes from nixpkgs through the runner built by th
   Include config.d/*
   ```
 
-- **Tailnet policy**: apply the rules in [tailnet-policy.md](tailnet-policy.md) and create the tagged Bootstrap Secret described there.
+- **Tailnet policy**: when `access.tailscale` is on, apply the rules in [tailnet-policy.md](tailnet-policy.md) and create the tagged Bootstrap Secret described there.

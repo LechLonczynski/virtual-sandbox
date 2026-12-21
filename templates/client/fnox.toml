@@ -1,5 +1,7 @@
 # fnox resolves the secrets that the Mac-side tasks need.
 # TAILSCALE_AUTH_KEY is the Tailscale auth key that joins a Sandbox to the tailnet.
+# It is needed for Sandboxes with `access.tailscale` on (the default); a local-only
+# Sandbox never reads it.
 # `up` runs `fnox get TAILSCALE_AUTH_KEY` and writes the value into the Bootstrap
 # Secret folder, which is shared into the guest. tailscaled reads it from there.
 # Replace the `op://` reference with the 1Password item that holds the key.
