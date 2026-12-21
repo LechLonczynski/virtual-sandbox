@@ -340,6 +340,8 @@ Setting both switches to `false` fails the build with an assertion.
    vault = "Private"
    ```
 
+   Use the vault's name as 1Password shows it, `Personal` or `Private`.
+
 4. Set `access.ssh.key = "op://<vault>/<item>"` in the Sandbox file.
 
 `up` needs 1Password unlocked whenever `access.ssh` is on, even with `access.tailscale` off.
