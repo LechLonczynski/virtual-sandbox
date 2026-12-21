@@ -4,7 +4,8 @@ set -euo pipefail
 # Prints running or stopped for each Sandbox target: `mise run status <sandbox> [target]`.
 #
 # Without a target, every target that the Sandbox lists is checked. It reads each
-# control socket and evaluates the Client flake with `nix eval`. It changes nothing.
+# control socket and evaluates the Client flake with `nix eval`. A running guest with
+# access.ssh also shows its address from the Mac's DHCP lease file. It changes nothing.
 #
 # Who reads it: anyone checking whether a Sandbox is up.
 # shellcheck source-path=SCRIPTDIR source=_lib.sh
@@ -15,16 +16,24 @@ target=${2:-}
 [[ -n $sandbox ]] || die "usage: mise run status <sandbox> [target]"
 check_sandbox "$sandbox"
 
+meta=$(sb_meta "$sandbox")
+ssh_on=$(meta_get "$meta" '.access.ssh')
+mac=$(meta_get "$meta" '.microvm.mac')
+
 if [[ -n $target ]]; then
 	check_target "$target"
 	targets=$target
 else
-	targets=$(meta_get "$(sb_meta "$sandbox")" '.targets[]')
+	targets=$(meta_get "$meta" '.targets[]')
 fi
 
 while read -r t; do
 	if target_running "$sandbox" "$t"; then
-		echo "$sandbox $t running"
+		state=running
+		if [[ $ssh_on == true ]] && ip=$(lease_ip "$mac"); then
+			state="running ($ip)"
+		fi
+		echo "$sandbox $t $state"
 	else
 		echo "$sandbox $t stopped"
 	fi

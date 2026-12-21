@@ -5,11 +5,14 @@
 # through `nix run` from its mise.toml.
 #
 # These run on the Mac only. They read the VM state from vfkit's REST API on a Unix
-# socket, read the Sandbox data from the Client flake, and write the SSH config.
-# Nothing here runs inside the guest.
+# socket, read the Sandbox data from the Client flake, find the guest's address in
+# the Mac's DHCP lease file and write the SSH config. Nothing here runs inside the guest.
 #
 # Who reads it: anyone changing how the tasks find, start or reach a Sandbox.
 set -euo pipefail
+
+# The Mac's DHCP lease database. The variable lets the tests point at a fixture.
+DHCPD_LEASES=${VIRTUAL_SANDBOX_DHCPD_LEASES:-/var/db/dhcpd_leases}
 
 die() {
 	echo "error: $*" >&2
@@ -78,18 +81,114 @@ vfkit_pid_alive() {
 	printf '%s\n' "$pid"
 }
 
+# The 1Password SSH agent socket. A Sandbox entry with a guest IP points IdentityAgent
+# here, so only that host's keys come from 1Password.
+op_agent_sock() {
+	printf '%s\n' "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+}
+
+# The lease file writes each MAC octet without its leading zero, and prefixes the
+# client identifier type: `02:4a:0a:33:9b:0c` is recorded as `1,2:4a:a:33:9b:c`.
+lease_id() {
+	local o out=""
+	local -a octets
+	IFS=: read -r -a octets <<<"$1"
+	for o in "${octets[@]}"; do
+		out+=$(printf ':%x' "0x$o")
+	done
+	printf '1,%s\n' "${out#:}"
+}
+
+# Prints `<lease stamp> <ip>` of the newest record for the MAC, rc 1 when there is none.
+# The stamp is the lease expiry in hex; a new DHCP ACK rewrites it.
+lease_record() {
+	local id best="" best_stamp=-1 stamp ip
+	id=$(lease_id "$1")
+	[[ -r $DHCPD_LEASES ]] || return 1
+	while read -r stamp ip; do
+		if ((stamp > best_stamp)); then
+			best_stamp=$stamp
+			best="$stamp $ip"
+		fi
+	done < <(awk -v id="$id" '
+		function value(s) { sub(/^[^=]*=/, "", s); return s }
+		{ line = $0; sub(/^[ \t]+/, "", line) }
+		line ~ /^\{/ { ip = ""; stamp = ""; hit = 0; next }
+		line ~ /^\}/ { if (hit && stamp != "") print stamp, ip; next }
+		line ~ /^ip_address=/ { ip = value(line) }
+		line ~ /^lease=/ { stamp = value(line) }
+		line ~ /^(hw_address|identifier)=/ { if (value(line) == id) hit = 1 }
+	' "$DHCPD_LEASES")
+	[[ -n $best ]] || return 1
+	printf '%s\n' "$best"
+}
+
+lease_ip() {
+	local rec
+	rec=$(lease_record "$1") || return 1
+	printf '%s\n' "${rec#* }"
+}
+
+# Waits for a lease record for the MAC that differs from `old`, the newest record
+# before this boot, and prints its IP. Returns 1 when vfkit exits or the deadline passes.
+wait_lease() {
+	local mac=$1 old=$2 pid=$3 deadline=$4 rec
+	while :; do
+		rec=$(lease_record "$mac" || true)
+		if [[ -n $rec && $rec != "$old" ]]; then
+			printf '%s\n' "${rec#* }"
+			return 0
+		fi
+		if ! kill -0 "$pid" 2>/dev/null; then
+			echo "error: vfkit exited before $mac got a DHCP lease; lease file: $DHCPD_LEASES" >&2
+			return 1
+		fi
+		if ((SECONDS >= deadline)); then
+			echo "error: no DHCP lease for $mac in $DHCPD_LEASES within 5 minutes" >&2
+			return 1
+		fi
+		sleep 1
+	done
+}
+
+# Writes each access.ssh.authorizedKeys entry to <state>/ssh/<i>.pub and prints the
+# paths, one per line. ssh-keygen rejects an entry that is not a public key.
+ssh_pubkey_files() {
+	local state=$1 meta=$2 i=0 key file
+	rm -rf "$state/ssh"
+	umask 077
+	mkdir -p "$state/ssh"
+	while IFS= read -r key; do
+		file="$state/ssh/$i.pub"
+		printf '%s\n' "$key" >"$file"
+		ssh-keygen -lf "$file" >/dev/null 2>&1 || die "access.ssh.authorizedKeys entry $i is not a public key"
+		printf '%s\n' "$file"
+		i=$((i + 1))
+	done < <(meta_get "$meta" '.ssh.authorizedKeys[]')
+}
+
 # Writes the host entry for `ssh <hostname>`. Host key checking is off and known
-# hosts go to /dev/null. `~/.ssh/config` loads these files through
-# `Include config.d/*`, see the framework repository's SETUP.md (section 10).
+# hosts go to /dev/null. With a guest IP, the entry connects to that address and
+# offers only the given public keys, which the 1Password agent signs with.
+# `~/.ssh/config` loads these files through `Include config.d/*`, see the framework
+# repository's SETUP.md (section 10).
 write_ssh_config() {
-	local sandbox=$1 hostname=$2 user=$3 dir="$HOME/.ssh/config.d"
+	local sandbox=$1 hostname=$2 user=$3 ip=${4:-} dir="$HOME/.ssh/config.d" pubfile
 	(umask 077 && mkdir -p "$dir")
-	cat >"$dir/virtual-sandbox-$sandbox" <<EOF
-Host $hostname
-  User $user
-  StrictHostKeyChecking no
-  UserKnownHostsFile /dev/null
-EOF
+	{
+		echo "Host $hostname"
+		echo "  User $user"
+		if [[ -n $ip ]]; then
+			echo "  HostName $ip"
+			echo "  IdentityAgent \"$(op_agent_sock)\""
+			echo "  IdentitiesOnly yes"
+			for pubfile in "${@:5}"; do
+				echo "  IdentityFile $pubfile"
+			done
+		fi
+		echo "  StrictHostKeyChecking no"
+		echo "  UserKnownHostsFile /dev/null"
+	} >"$dir/virtual-sandbox-$sandbox"
 }
 
 child_pid() {
@@ -106,12 +205,13 @@ child_pid() {
 	return 1
 }
 
-wait_tailnet() {
-	local host=$1 pid=$2 deadline=$((SECONDS + 300))
+# The deadline is a $SECONDS value. Returns 1 when vfkit exits or the deadline passes.
+wait_ssh_port() {
+	local host=$1 pid=$2 deadline=$3
 	until nc -z -G 5 "$host" 22 >/dev/null 2>&1; do
 		kill -0 "$pid" 2>/dev/null || return 1
 		if ((SECONDS >= deadline)); then
-			echo "error: $host did not accept SSH on the tailnet within 5 minutes" >&2
+			echo "error: $host did not accept SSH within 5 minutes" >&2
 			return 1
 		fi
 		sleep 2

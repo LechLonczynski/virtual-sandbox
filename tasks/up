@@ -4,9 +4,12 @@ set -euo pipefail
 # Starts one Sandbox target on the Mac: `mise run up <sandbox> <target>`.
 #
 # It creates the Tool Cache image on the first run, builds the VM runner with
-# `nix build`, writes the Bootstrap Secret and starts vfkit. Its files go under
-# ~/.local/state/virtual-sandbox/<sandbox>/. Once the guest accepts SSH on the
-# tailnet, it writes ~/.ssh/config.d/virtual-sandbox-<sandbox>.
+# `nix build`, writes the Bootstrap Secret when the Sandbox joins the tailnet and
+# starts vfkit. Its files go under ~/.local/state/virtual-sandbox/<sandbox>/.
+#
+# It waits once per access switch that is on: with access.ssh, for the guest's
+# DHCP lease on the VM network and SSH on that address; with access.tailscale, for
+# SSH on the tailnet. Then it writes ~/.ssh/config.d/virtual-sandbox-<sandbox>.
 #
 # Who reads it: anyone changing how a Sandbox starts or how it is reached.
 # shellcheck source-path=SCRIPTDIR source=_lib.sh
@@ -24,6 +27,9 @@ hostname=$(meta_get "$meta" '.hostname')
 user=$(meta_get "$meta" '.user')
 ws=$(meta_get "$meta" '.workspace.localPath')
 cache_gib=$(meta_get "$meta" '.microvm.toolCacheSizeGiB')
+mac=$(meta_get "$meta" '.microvm.mac')
+tailscale=$(meta_get "$meta" '.access.tailscale')
+ssh_on=$(meta_get "$meta" '.access.ssh')
 
 while read -r other; do
 	if [[ $other != "$target" ]] && target_running "$sandbox" "$other"; then
@@ -37,6 +43,20 @@ fi
 
 if pid=$(vfkit_pid_alive "$sandbox"); then
 	die "vfkit $pid is still running for $sandbox; run: mise run down $sandbox $target"
+fi
+
+# The record before this boot is kept so that wait_lease can tell a new lease from
+# the one left by the previous boot.
+pubfiles=()
+old_lease=""
+if [[ $ssh_on == true ]]; then
+	sock=$(op_agent_sock)
+	[[ -S $sock ]] || die "1Password SSH agent socket not found at $sock; enable it in 1Password > Settings > Developer (Use the SSH agent)"
+	pubfile_list=$(ssh_pubkey_files "$STATE" "$meta")
+	while IFS= read -r file; do
+		pubfiles+=("$file")
+	done <<<"$pubfile_list"
+	old_lease=$(lease_record "$mac" || true)
 fi
 
 mkdir -p "$STATE"
@@ -59,18 +79,23 @@ cleanup() {
 trap cleanup EXIT
 
 # The Bootstrap Secret is the Tailscale auth key from fnox, written to a folder
-# that vfkit shares into the guest at /run/bootstrap. The folder is removed once
-# the guest answers on the tailnet, and on exit or by `down`.
+# that vfkit shares into the guest at /run/bootstrap. The folder is always shared,
+# and the key is written only when access.tailscale is on. The folder is removed
+# once the guest is ready, and on exit or by `down`.
 (
 	umask 077
 	rm -rf "$STATE/bootstrap"
 	mkdir -p "$STATE/bootstrap"
-	cd "$MISE_PROJECT_ROOT"
-	fnox get TAILSCALE_AUTH_KEY >"$STATE/bootstrap/tailscale-authkey"
+	if [[ $tailscale == true ]]; then
+		cd "$MISE_PROJECT_ROOT"
+		fnox get TAILSCALE_AUTH_KEY >"$STATE/bootstrap/tailscale-authkey"
+	fi
 )
-[[ -s $STATE/bootstrap/tailscale-authkey ]] || die "TAILSCALE_AUTH_KEY resolved to an empty value"
+if [[ $tailscale == true ]]; then
+	[[ -s $STATE/bootstrap/tailscale-authkey ]] || die "TAILSCALE_AUTH_KEY resolved to an empty value"
+	chmod 0400 "$STATE/bootstrap/tailscale-authkey"
+fi
 chmod 0700 "$STATE/bootstrap"
-chmod 0400 "$STATE/bootstrap/tailscale-authkey"
 
 nix build -o "$STATE/runner" "$MISE_PROJECT_ROOT#${sandbox}-microvm"
 
@@ -98,7 +123,17 @@ vfkit_pid=$(child_pid "$wrapper") || {
 }
 echo "$vfkit_pid" >"$STATE/vfkit.pid"
 
-if ! wait_tailnet "$hostname" "$vfkit_pid"; then
+deadline=$((SECONDS + 300))
+ip=""
+ready=1
+if [[ $ssh_on == true ]]; then
+	ip=$(wait_lease "$mac" "$old_lease" "$vfkit_pid" "$deadline") &&
+		wait_ssh_port "$ip" "$vfkit_pid" "$deadline" || ready=0
+fi
+if ((ready)) && [[ $tailscale == true ]]; then
+	wait_ssh_port "$hostname" "$vfkit_pid" "$deadline" || ready=0
+fi
+if ((ready == 0)); then
 	if ! kill -0 "$vfkit_pid" 2>/dev/null; then
 		vm_started=0
 		die "$sandbox $target exited during boot; see $STATE/console.log"
@@ -106,13 +141,21 @@ if ! wait_tailnet "$hostname" "$vfkit_pid"; then
 	exit 1
 fi
 rm -rf "$STATE/bootstrap"
-write_ssh_config "$sandbox" "$hostname" "$user"
+if [[ $ssh_on == true ]]; then
+	write_ssh_config "$sandbox" "$hostname" "$user" "$ip" "${pubfiles[@]}"
+else
+	write_ssh_config "$sandbox" "$hostname" "$user"
+fi
 up_done=1
 
-if https=$(rex_https_address "$hostname"); then
+if [[ $tailscale == true ]] && https=$(rex_https_address "$hostname"); then
 	echo "Connect (tailnet): rex -S $https"
 	echo "Or once: rex hosts add $hostname $https   # then: rex -S $hostname …"
 fi
 echo "Connect (ssh): rex -S $(rex_address "$user" "$hostname")"
 echo "Or once: rex hosts add ${hostname}-ssh $(rex_address "$user" "$hostname")   # then: rex -S ${hostname}-ssh …"
-echo "ssh $hostname"
+if [[ $ssh_on == true ]]; then
+	echo "ssh $hostname   # $ip on the VM network"
+else
+	echo "ssh $hostname"
+fi
