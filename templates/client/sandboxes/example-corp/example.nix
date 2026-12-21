@@ -26,4 +26,19 @@
   # `{ claude = "latest"; node = "22"; }`. They install on first use. An entry
   # named `claude` replaces the default `claude = "latest"`.
   agents = { };
+
+  # How the Mac reaches the Sandbox. Both paths are on by default.
+  #   tailscale.enable: join the tailnet. Set it to false for a local-only
+  #   Sandbox; it then needs no TAILSCALE_AUTH_KEY.
+  #   ssh.enable: OpenSSH on the VM network. Set it to false for a tailnet-only
+  #   Sandbox.
+  #   ssh.authorizedKeys: public keys that may log in as the Sandbox user. Use the
+  #   public key of your SSH key in 1Password; `up` refuses the placeholder.
+  access = {
+    # tailscale.enable = false;
+    # ssh.enable = false;
+    ssh.authorizedKeys = [
+      "ssh-ed25519 AAAA... replace with the public key of your 1Password SSH key"
+    ];
+  };
 }

@@ -10,7 +10,8 @@
 # For a Sandbox named `example` it returns:
 #   nixosConfigurations."example-microvm": the NixOS system for the guest.
 #   packages.aarch64-darwin."example-microvm": the VM runner that `up` builds.
-#   sandboxes.example: plain data that the mise tasks read (hostname, user, sizes).
+#   sandboxes.example: plain data that the mise tasks read (hostname, user, sizes,
+#   access switches, SSH public keys and the guest's MAC address).
 #   checks.aarch64-darwin."example-microvm" and "example-sandbox": the runner and
 #   the Sandbox data as JSON, so `nix flake check` in a Client repo evaluates every
 #   Sandbox's data and builds its runner.
@@ -33,6 +34,7 @@ in
       resources,
       agents ? { },
       user ? { },
+      access ? { },
       workspace,
     }:
     let
@@ -61,7 +63,7 @@ in
           {
             virtualSandbox = {
               inherit name agents resources;
-              inherit user;
+              inherit user access;
             };
           }
         ]
@@ -75,7 +77,13 @@ in
         user = system.config.virtualSandbox.user.name;
         workspace.localPath = workspace.localPath;
         targets = builtins.attrNames targets;
+        access = {
+          tailscale = system.config.virtualSandbox.access.tailscale.enable;
+          ssh = system.config.virtualSandbox.access.ssh.enable;
+        };
+        ssh.authorizedKeys = system.config.virtualSandbox.access.ssh.authorizedKeys;
         microvm.toolCacheSizeGiB = (sizing.microvm resources).toolCacheSizeGiB;
+        microvm.mac = (builtins.head system.config.microvm.interfaces).mac;
       };
     in
     # Fails evaluation when a Sandbox has no Workspace path.

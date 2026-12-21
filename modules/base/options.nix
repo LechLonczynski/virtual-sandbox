@@ -7,9 +7,9 @@
 # Who reads it: anyone adding a setting. A new option goes here and is used by
 # another module. Declaring an option changes nothing in the guest by itself.
 #
-# A Sandbox sets name, user, resources and agents, through `lib.mkSandbox`.
-# The Target sets target, bootstrap.unit and tailscale.stateDir. The rest have
-# defaults and are rarely changed.
+# A Sandbox sets name, user, resources, agents and access, through
+# `lib.mkSandbox`. The Target sets target, bootstrap.unit and tailscale.stateDir.
+# The rest have defaults and are rarely changed.
 { lib, ... }:
 {
   options.virtualSandbox = {
@@ -68,6 +68,36 @@
       type = lib.types.attrsOf lib.types.str;
       default = { };
       description = "Agent tools installed through mise, as tool name to version.";
+    };
+
+    # Ways the Mac reaches the Sandbox. Both are on unless a Sandbox file sets one
+    # to false. With `tailscale.enable = false` the Sandbox needs no auth key and
+    # no fnox entry.
+    # HOW-TO: choose how a Sandbox is reached
+    #   Set `access.tailscale.enable = false` in the Sandbox file for a local-only
+    #   Sandbox, or `access.ssh.enable = false` for a tailnet-only one. List the
+    #   public keys that may log in over SSH in `access.ssh.authorizedKeys`. Apply
+    #   the change with `down` and `up`.
+    access = {
+      tailscale.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Join the tailnet with the Bootstrap Secret. Rex over HTTPS and the iPad path need it.";
+      };
+
+      ssh = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Run OpenSSH on the Target's network for key-based logins from the Mac. microvm only.";
+        };
+
+        authorizedKeys = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = "Public keys that may log in as the Sandbox user over SSH.";
+        };
+      };
     };
 
     # Guest path of the Workspace, the Mac folder shared into the guest. The Mac

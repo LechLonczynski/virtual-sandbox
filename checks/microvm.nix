@@ -36,7 +36,7 @@ in
                 boot.loader.grub.enable = false;
                 virtualSandbox = {
                   name = "example";
-                  inherit (exampleArgs) resources agents;
+                  inherit (exampleArgs) resources agents access;
                 };
               }
             ];

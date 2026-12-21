@@ -18,6 +18,7 @@ in
     ./options.nix
     ./mise.nix
     ./tailscale.nix
+    ./ssh.nix
     ./rex.nix
   ];
 
@@ -61,8 +62,8 @@ in
   # which NixOS does not provide. nix-ld supplies one.
   programs.nix-ld.enable = true;
 
-  # The guest name matches the tailnet node and the `sandbox-<name>` SSH alias
-  # that `up` writes on the Mac.
+  # The guest name matches the tailnet node, and the `sandbox-<name>` SSH alias
+  # that `up` writes on the Mac for both the tailnet and the local SSH path.
   networking.hostName = "sandbox-${cfg.name}";
   networking.useNetworkd = true;
 
@@ -78,7 +79,18 @@ in
       "eth*"
     ];
     networkConfig.DHCP = "yes";
+    # The Mac's DHCP server records a lease under this client identifier. With
+    # `mac`, the record carries the guest's MAC, which is the address that `up`
+    # looks up in the lease file to find the guest.
+    dhcpV4Config.ClientIdentifier = "mac";
   };
+
+  # HOW-TO: open a port or trust an interface
+  #   To open a port on every interface, add
+  #   `networking.firewall.allowedTCPPorts = [ 8080 ];` here. OpenSSH opens port
+  #   22 itself when `access.ssh` is on, and tailscale.nix trusts the tailscale0
+  #   interface when `access.tailscale` is on. To trust another interface, add
+  #   `networking.firewall.trustedInterfaces = [ "<name>" ];` here.
 
   # Creates the mount points for the Workspace and the Tool Cache, owned by the
   # Sandbox user. The Tool Cache mount is ordered before these rules (microvm).
