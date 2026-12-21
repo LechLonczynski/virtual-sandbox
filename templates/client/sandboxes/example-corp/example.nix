@@ -32,13 +32,11 @@
   #   Sandbox; it then needs no TAILSCALE_AUTH_KEY.
   #   ssh.enable: OpenSSH on the VM network. Set it to false for a tailnet-only
   #   Sandbox.
-  #   ssh.authorizedKeys: public keys that may log in as the Sandbox user. Use the
-  #   public key of your SSH key in 1Password; `up` refuses the placeholder.
+  #   ssh.key: the 1Password SSH Key item, as op://<vault>/<item>; up reads its
+  #   public key. Replace VAULT and ITEM.
   access = {
     # tailscale.enable = false;
     # ssh.enable = false;
-    ssh.authorizedKeys = [
-      "ssh-ed25519 AAAA... replace with the public key of your 1Password SSH key"
-    ];
+    ssh.key = "op://VAULT/ITEM";
   };
 }

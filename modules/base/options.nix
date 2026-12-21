@@ -75,9 +75,10 @@
     # no fnox entry.
     # HOW-TO: choose how a Sandbox is reached
     #   Set `access.tailscale.enable = false` in the Sandbox file for a local-only
-    #   Sandbox, or `access.ssh.enable = false` for a tailnet-only one. List the
-    #   public keys that may log in over SSH in `access.ssh.authorizedKeys`. Apply
-    #   the change with `down` and `up`.
+    #   Sandbox, or `access.ssh.enable = false` for a tailnet-only one. Name the
+    #   1Password SSH Key item in `access.ssh.key` as `op://<vault>/<item>`; `up`
+    #   reads its public key and passes it to the guest at boot. Apply the change
+    #   with `down` and `up`.
     access = {
       tailscale.enable = lib.mkOption {
         type = lib.types.bool;
@@ -92,10 +93,10 @@
           description = "Run OpenSSH on the Target's network for key-based logins from the Mac. microvm only.";
         };
 
-        authorizedKeys = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [ ];
-          description = "Public keys that may log in as the Sandbox user over SSH.";
+        key = lib.mkOption {
+          type = lib.types.nullOr (lib.types.strMatching "op://[^/]+/[^/]+");
+          default = null;
+          description = "1Password reference op://<vault>/<item> of the SSH Key item that may log in as the Sandbox user. `up` reads its public key at start.";
         };
       };
     };

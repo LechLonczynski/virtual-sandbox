@@ -18,7 +18,7 @@ let
           boot.loader.grub.enable = false;
           virtualSandbox = {
             name = "check";
-            access.ssh.authorizedKeys = [ "ssh-ed25519 AAAA check" ];
+            access.ssh.key = "op://check/check";
           };
         }
         extra

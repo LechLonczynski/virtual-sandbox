@@ -11,7 +11,7 @@
 #   nixosConfigurations."example-microvm": the NixOS system for the guest.
 #   packages.aarch64-darwin."example-microvm": the VM runner that `up` builds.
 #   sandboxes.example: plain data that the mise tasks read (hostname, user, sizes,
-#   access switches, SSH public keys and the guest's MAC address).
+#   access switches, the 1Password SSH key reference and the guest's MAC address).
 #   checks.aarch64-darwin."example-microvm" and "example-sandbox": the runner and
 #   the Sandbox data as JSON, so `nix flake check` in a Client repo evaluates every
 #   Sandbox's data and builds its runner.
@@ -81,7 +81,7 @@ in
           tailscale = system.config.virtualSandbox.access.tailscale.enable;
           ssh = system.config.virtualSandbox.access.ssh.enable;
         };
-        ssh.authorizedKeys = system.config.virtualSandbox.access.ssh.authorizedKeys;
+        ssh.key = system.config.virtualSandbox.access.ssh.key;
         microvm.toolCacheSizeGiB = (sizing.microvm resources).toolCacheSizeGiB;
         microvm.mac = (builtins.head system.config.microvm.interfaces).mac;
       };

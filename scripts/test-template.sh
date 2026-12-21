@@ -13,7 +13,7 @@ cd "$tmp"
 git init -q
 git add -A
 nix flake lock --allow-dirty-locks --override-input virtual-sandbox "git+file://$REPO"
-nix eval --json .#sandboxes.example | jq -e '.access.ssh and .access.tailscale and (.microvm.mac | test("^02(:[0-9a-f]{2}){5}$")) and (.ssh.authorizedKeys | length == 1)' >/dev/null
+nix eval --json .#sandboxes.example | jq -e '.access.ssh and .access.tailscale and (.microvm.mac | test("^02(:[0-9a-f]{2}){5}$")) and (.ssh.key | test("^op://[^/]+/[^/]+$"))' >/dev/null
 nix flake check --no-build
 nix build --dry-run .#packages.aarch64-darwin.example-microvm
 tasks_out=$(nix build --no-link --print-out-paths "$REPO#client-tasks")
