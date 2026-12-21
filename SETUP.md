@@ -167,6 +167,32 @@ Adjust the `ids` lines to your Mac:
 
 `security.pam.services.sudo_local.touchIdAuth = true` keeps Touch ID for `sudo`. Run `grep pam_tid /etc/pam.d/sudo_local` before the first switch. If it prints a line, keep the `touchIdAuth` line. If it prints nothing, delete the line.
 
+### 5.1a Corporate TLS inspection (Zscaler)
+
+Skip this section unless a proxy re-signs HTTPS traffic on this Mac. Check the certificate issuer for a public host:
+
+```sh
+curl -vI https://proxy.golang.org 2>&1 | grep issuer
+```
+
+If the issuer is your company's proxy, such as `Zscaler Intermediate Root CA`, Nix builds that download from the internet fail with `x509: certificate signed by unknown authority`. Nix's build environment doesn't read the macOS keychain, so it doesn't trust the proxy's root certificate. Give Nix a CA bundle that includes that root. Do not turn off certificate checks.
+
+Export the root from the System keychain and combine it with the `cacert` bundle:
+
+```sh
+cd ~/.config/nix-darwin
+security find-certificate -c "Zscaler Root CA" -p /Library/Keychains/System.keychain > zscaler-root.pem
+cat "$(nix eval --raw nixpkgs#cacert.outPath)/etc/ssl/certs/ca-bundle.crt" zscaler-root.pem > ca-bundle.crt
+```
+
+Use the name from your keychain if it differs from `Zscaler Root CA`. Then add this line to `nix.settings` in `flake.nix`, with your user name:
+
+```nix
+ssl-cert-file = "/Users/<user>/.config/nix-darwin/ca-bundle.crt";
+```
+
+Rebuild `ca-bundle.crt` when the proxy's root changes or when the `cacert` package is updated.
+
 ### 5.2 First switch (builder bootstrap)
 
 The first switch uses the stock `nix.linux-builder`. Keep `bootstrap = true;` in the file.
@@ -178,6 +204,20 @@ cat /etc/nix/nix.conf
 sudo mv /etc/nix/nix.conf /etc/nix/nix.conf.before-nix-darwin
 sudo mv /etc/pam.d/sudo_local /etc/pam.d/sudo_local.before-nix-darwin   # only if it exists
 ```
+
+The first switch can also stop with `Unexpected files in /etc, aborting activation`, which names the files it won't overwrite. Common ones are `/etc/zshenv`, `/etc/zshrc` and `/etc/bashrc`. Homebrew's installer creates `/etc/zshenv`, which only sets the Homebrew PATH. If it's listed, check its content, then move it aside and copy its lines into `~/.zshenv`, so `op` and other Homebrew tools stay on PATH:
+
+```sh
+sudo mv /etc/zshenv /etc/zshenv.before-nix-darwin
+cat >> ~/.zshenv <<'EOF'
+# Homebrew environment
+if [ -x /opt/homebrew/bin/brew ]; then
+    eval "$(/opt/homebrew/bin/brew shellenv)"
+fi
+EOF
+```
+
+Then run the switch again. The installer's `/etc/zshrc` and `/etc/bashrc` backups are harmless and can stay.
 
 Run the first switch:
 
@@ -203,7 +243,7 @@ Set `bootstrap = false;` and switch again. This builds the builder VM image with
 ```sh
 cd ~/.config/nix-darwin
 sed -i '' 's/bootstrap = true;/bootstrap = false;/' flake.nix
-sudo -H darwin-rebuild switch --flake .#<hostname>
+sudo -H /run/current-system/sw/bin/darwin-rebuild switch --flake .#<hostname>
 ```
 
 Verify that a rosetta-builder launchd entry exists and the stock `linux-builder` entry is gone:
@@ -239,7 +279,7 @@ In `flake.nix`, replace the `{ nix-rosetta-builder.onDemand = true; }` line with
 Then run:
 
 ```sh
-sudo -H darwin-rebuild switch --flake .#<hostname>
+sudo -H /run/current-system/sw/bin/darwin-rebuild switch --flake .#<hostname>
 ```
 
 ## 6. mise
@@ -290,7 +330,7 @@ mise install
 2. Check:
 
    ```sh
-   rex --version
+   rex version
    ```
 
 ## 10. SSH config include
@@ -336,7 +376,7 @@ op read 'op://<vault>/<item>/credential' >/dev/null && echo ok
 | op | `op whoami` | your account details |
 | fnox | `fnox --version` | a version number |
 | Tailscale | `tailscale status` | this Mac is listed |
-| Rex | `rex --version` | a version number |
+| Rex | `rex version` | a version number |
 | SSH include | `grep -n '^Include config.d/\*' ~/.ssh/config` | the `Include` line with its line number |
 | Bootstrap Secret | `op read 'op://<vault>/<item>/credential' >/dev/null && echo ok` | `ok` |
 
