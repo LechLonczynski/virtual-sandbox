@@ -256,6 +256,8 @@ No marker applies to this recipe.
 
 **Check the address:** with `access.ssh` on, the guest's address comes from the Mac's DHCP lease file. On the Mac, run `grep -A4 'name=sandbox-<sandbox>' /var/db/dhcpd_leases`. The `ip_address` line is the address `up` writes into the SSH entry, and `ssh sandbox-<sandbox>` connects to it.
 
+The lease file can hold several records for `name=sandbox-<sandbox>`. Older ones have a `hw_address` or `identifier` that starts with `ff,`. They come from boots before the guest sent its MAC address. The record `up` uses has `hw_address=1,<mac without leading zeros>`, for example `1,2:50:d8:58:e0:98`.
+
 **`Permission denied (publickey)`:** check that `cat ~/.local/state/virtual-sandbox/<sandbox>/ssh/key.pub` matches the item in 1Password, and that `SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ssh-add -L` lists it. If the item is not listed, see `agent.toml` in recipe 13.
 
 **Check Rex:** `rex -S ssh://<user>@sandbox-<sandbox>/run/rex/server.sock`. `up` prints this address when it finishes, as `Connect (ssh)`.
@@ -275,6 +277,8 @@ Edits made in the guest, such as a file in `/etc`, are lost on the next boot. Ma
 **What it keeps:** the Workspace folder on the Mac, the file `~/.ssh/config.d/virtual-sandbox-<sandbox>`, and the Sandbox file in the Client repo.
 
 **Tailnet machine:** With `access.tailscale` on (the default), if the old machine is still listed, `destroy` prints a line that says to remove `sandbox-<sandbox>` in the Tailscale admin console. Remove it under Machines. The next `up` registers a new node.
+
+If a Sandbox ran with `access.tailscale` on and is destroyed with it off, `destroy` does not touch the tailnet, so it prints no hint. Remove the old `sandbox-<sandbox>` machine in the admin console before the next tailnet boot. Otherwise the new node is named `sandbox-<sandbox>-1`.
 
 **Verify:** `mise run status <sandbox> microvm` prints `running`, and the Tailscale admin console lists one machine for the Sandbox.
 
@@ -327,6 +331,8 @@ The three combinations:
 - **Local only**: `tailscale.enable = false`. The Sandbox needs no auth key and no fnox entry, and `up` never reads fnox. Reached by `ssh sandbox-<sandbox>` and `rex -S ssh://…` only. The HTTPS address and the iPad path do not exist.
 - **Tailnet only**: `ssh.enable = false`. The key is not read, so `ssh.key` can be removed. Reached over the tailnet only, by Tailscale SSH and the HTTPS address.
 
+With both switches on, `sandbox-<sandbox>` goes to the VM network address. The tailnet path is `ssh sandbox@sandbox-<sandbox>.<tailnet>.ts.net`, which uses Tailscale SSH and no 1Password key. `up` writes no SSH entry for that full name. The first connection asks you to accept the host key. Until it is accepted, `ssh -o BatchMode=yes` fails with `Host key verification failed`.
+
 Setting both switches to `false` fails the build with an assertion.
 
 **The SSH key:** the Sandbox's key is an SSH Key item in 1Password.
@@ -348,4 +354,4 @@ Setting both switches to `false` fails the build with an assertion.
 
 **Apply:** `down` and `up`, as in the apply command in the rules above. `up` reads the public key and passes it to the guest at boot, so a fresh boot brings it back.
 
-**Verify:** `ssh sandbox-<sandbox> hostname` prints `sandbox-<sandbox>` with no password prompt. With `access.ssh` on, `mise run status <sandbox> microvm` prints `running (<ip>)`, and `up` prints `ssh sandbox-<sandbox>   # <ip> on the VM network`. The `rex -S ssh://…` form uses the same `sandbox-<sandbox>` entry.
+**Verify:** `ssh sandbox-<sandbox> hostname` prints `sandbox-<sandbox>` with no password prompt. With `access.ssh` on, `mise run status <sandbox> microvm` prints `running (<ip>)`, and `up` prints `ssh sandbox-<sandbox>   # <ip> on the VM network`, for example `ssh sandbox-<sandbox>   # 192.168.64.5 on the VM network`. The `rex -S ssh://…` form uses the same `sandbox-<sandbox>` entry. With `access.tailscale` off, `up` asks 1Password once, for `op`, and reads no fnox entry.
