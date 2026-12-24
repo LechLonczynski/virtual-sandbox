@@ -7,7 +7,7 @@
 # Who reads it: anyone adding a setting. A new option goes here and is used by
 # another module. Declaring an option changes nothing in the guest by itself.
 #
-# A Sandbox sets name, user, resources, agents and access, through
+# A Sandbox sets name, user, resources, tools and access, through
 # `lib.mkSandbox`. The Target sets target, bootstrap.unit and tailscale.stateDir.
 # The rest have defaults and are rarely changed.
 { lib, ... }:
@@ -64,10 +64,10 @@
     };
 
     # Tools that mise installs on first use. See mise.nix.
-    agents = lib.mkOption {
+    tools = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };
-      description = "Agent tools installed through mise, as tool name to version.";
+      description = "Agents and CLI tools installed through mise, as tool name to version.";
     };
 
     # Ways the Mac reaches the Sandbox. Both are on unless a Sandbox file sets one

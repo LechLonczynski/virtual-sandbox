@@ -25,7 +25,7 @@
   # Tools that mise installs in the guest, as tool name = version, for example
   # `{ claude = "latest"; node = "22"; }`. They install on first use. An entry
   # named `claude` replaces the default `claude = "latest"`.
-  agents = { };
+  tools = { };
 
   # How the Mac reaches the Sandbox. Both paths are on by default.
   #   tailscale.enable: join the tailnet. Set it to false for a local-only

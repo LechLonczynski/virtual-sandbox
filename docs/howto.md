@@ -62,10 +62,10 @@ Commands that start with `mise run` run in the Client repo.
 
 **Goal:** a tool that one Sandbox installs with mise, a version manager like asdf or nvm.
 
-**Edit:** Client repo, `sandboxes/<client>/<sandbox>.nix`, the `agents` field. Its marker, `# HOW-TO: add an agent or CLI tool via mise`, is in the framework's `modules/base/mise.nix`.
+**Edit:** Client repo, `sandboxes/<client>/<sandbox>.nix`, the `tools` field. Its marker, `# HOW-TO: add an agent or CLI tool via mise`, is in the framework's `modules/base/mise.nix`.
 
 ```nix
-  agents = {
+  tools = {
     claude = "latest";
     node = "22";
   };
@@ -182,7 +182,7 @@ Port 22 for local SSH is opened by `ssh.nix` when `access.ssh` is on. With `acce
 
 **Edit:** Client repo.
 
-1. Copy `sandboxes/example-corp/example.nix` to `sandboxes/<client>/<name>.nix`, where `<client>` is the Client's folder, and set `name` (letters, digits, `_` or `-`), `resources`, `workspace.localPath` and `agents`.
+1. Copy `sandboxes/example-corp/example.nix` to `sandboxes/<client>/<name>.nix`, where `<client>` is the Client's folder, and set `name` (letters, digits, `_` or `-`), `resources`, `workspace.localPath` and `tools`.
 2. Run `git add sandboxes/<client>/<name>.nix`. Every `.nix` file in a Client folder is read, so `sandboxes/default.nix` needs no change.
 
 **Apply:** run `mise run up <name> microvm`. Run `up` once for each Sandbox that should run. `up` checks only the other targets of the same Sandbox. Each Sandbox has its own hostname `sandbox-<name>`, its own state folder under `~/.local/state/virtual-sandbox/<name>/`, its own Tool Cache image, and a MAC address derived from its name.

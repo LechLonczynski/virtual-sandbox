@@ -32,7 +32,7 @@ in
       name,
       modules ? [ ],
       resources,
-      agents ? { },
+      tools ? { },
       user ? { },
       access ? { },
       workspace,
@@ -62,7 +62,7 @@ in
           targets.microvm.module
           {
             virtualSandbox = {
-              inherit name agents resources;
+              inherit name tools resources;
               inherit user access;
             };
           }

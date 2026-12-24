@@ -37,7 +37,7 @@ The order below is the order a change flows: Client Sandbox file, then `mkSandbo
 
 ### Client Sandbox files: `templates/client/sandboxes/`
 
-`templates/client/sandboxes/default.nix` reads the Sandboxes of a Client repo. It takes every `.nix` file in each Client folder, `sandboxes/<client>/<name>.nix`, so nothing is listed by hand. A private Client repo can hold several Clients, one folder each. Symlinks are skipped on purpose. Its marker is `# HOW-TO: add a Sandbox`. `templates/client/sandboxes/example-corp/example.nix` is the example Sandbox for Example Corp, with its `name`, `resources`, `workspace.localPath`, `agents` and `access`. Its fields are the arguments of `mkSandbox`. These are plain values, so a Client edits them and nothing else.
+`templates/client/sandboxes/default.nix` reads the Sandboxes of a Client repo. It takes every `.nix` file in each Client folder, `sandboxes/<client>/<name>.nix`, so nothing is listed by hand. A private Client repo can hold several Clients, one folder each. Symlinks are skipped on purpose. Its marker is `# HOW-TO: add a Sandbox`. `templates/client/sandboxes/example-corp/example.nix` is the example Sandbox for Example Corp, with its `name`, `resources`, `workspace.localPath`, `tools` and `access`. Its fields are the arguments of `mkSandbox`. These are plain values, so a Client edits them and nothing else.
 
 ### The Client flake: `templates/client/flake.nix`
 
@@ -45,7 +45,7 @@ This is the flake of the Client repo. Its `virtual-sandbox` input points at the 
 
 ### `mkSandbox`: `lib/default.nix`
 
-This function runs once for each Sandbox. It takes `name`, `resources`, `workspace` and the optional `agents`, `access`, `user` and `modules`. It returns these outputs for the Sandbox:
+This function runs once for each Sandbox. It takes `name`, `resources`, `workspace` and the optional `tools`, `access`, `user` and `modules`. It returns these outputs for the Sandbox:
 
 - `nixosConfigurations.<name>-microvm`: the guest system.
 - `packages.aarch64-darwin.<name>-microvm`: the VM runner.
@@ -62,9 +62,9 @@ This file turns the abstract `resources` (vCPUs, GiB of memory, GiB of disk) int
 
 Base is the configuration that every Sandbox gets, whatever its Target.
 
-- `modules/base/options.nix` declares the `virtualSandbox.*` options: `name`, `user.name`, `user.uid`, `resources.*`, `agents`, `access.tailscale.enable`, `access.ssh.enable`, `access.ssh.key`, `workspace.mountPoint`, `toolCache.mountPoint`, `bootstrap.unit` and `tailscale.stateDir`. A Sandbox sets most of them. The Target sets `bootstrap.unit` and `tailscale.stateDir`. Its marker is `# HOW-TO: choose how a Sandbox is reached`.
+- `modules/base/options.nix` declares the `virtualSandbox.*` options: `name`, `user.name`, `user.uid`, `resources.*`, `tools`, `access.tailscale.enable`, `access.ssh.enable`, `access.ssh.key`, `workspace.mountPoint`, `toolCache.mountPoint`, `bootstrap.unit` and `tailscale.stateDir`. A Sandbox sets most of them. The Target sets `bootstrap.unit` and `tailscale.stateDir`. Its marker is `# HOW-TO: choose how a Sandbox is reached`.
 - `modules/base/default.nix` sets the guest user, the packages, the network, the firewall, the mount-point folders and the hostname `sandbox-<name>`. Its markers are `# HOW-TO: change the guest user`, `# HOW-TO: add a binary to the guest`, `# HOW-TO: change networking`, `# HOW-TO: open a port or trust an interface` and `# HOW-TO: add a systemd unit or timer`.
-- `modules/base/mise.nix` writes each entry of `agents` into `/etc/mise/config.toml`. mise installs the tool the first time it runs, into the Tool Cache. It also sets the interactive shell. Its markers are `# HOW-TO: add an agent or CLI tool via mise` and `# HOW-TO: change the interactive shell`.
+- `modules/base/mise.nix` writes each entry of `tools` into `/etc/mise/config.toml`. mise installs the tool the first time it runs, into the Tool Cache. It also sets the interactive shell. Its markers are `# HOW-TO: add an agent or CLI tool via mise` and `# HOW-TO: change the interactive shell`.
 - `modules/base/ssh.nix` runs OpenSSH on the VM network when `access.ssh.enable` is on. Logins are by public key only, and root login is off. The `sandbox-ssh-key` unit installs the public key from the Bootstrap share before sshd starts.
 - `modules/base/tailscale.nix` joins the tailnet with the Bootstrap Secret when `access.tailscale.enable` is on. Tailscale SSH serves port 22 on the tailnet address.
 - `modules/base/rex.nix` runs the Rex server as a system unit under the Sandbox user, on the socket `/run/rex/server.sock`. It also replaces the `rex` command with a wrapper that points at that socket. Its marker is `# HOW-TO: give Rex panes an environment variable`.

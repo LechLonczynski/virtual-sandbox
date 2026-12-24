@@ -12,15 +12,15 @@ let
 in
 {
   # HOW-TO: add an agent or CLI tool via mise
-  #   Add `name = "version";` to `agents` in the Sandbox file, for example
-  #   `agents = { node = "22"; };`. An entry named `claude` in `agents` replaces
+  #   Add `name = "version";` to `tools` in the Sandbox file, for example
+  #   `tools = { node = "22"; };`. An entry named `claude` in `tools` replaces
   #   the `claude` default below. Nix writes this file at build time, so apply
   #   the change with `down` and `up`.
   environment.etc."mise/config.toml".source = toml.generate "mise-config.toml" {
     tools = {
       claude = "latest";
     }
-    // cfg.agents;
+    // cfg.tools;
   };
 
   # Environment for user sessions. systemd services do not get these. Rex panes

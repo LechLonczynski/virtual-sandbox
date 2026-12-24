@@ -1,6 +1,6 @@
 # Mac-side tools for working on this repo: shellcheck and shfmt, for the shell
 # scripts in scripts/ and in the Client template's tasks. The Client template has
-# its own mise.toml. Agents for a Sandbox go in its `agents` field, not here,
+# its own mise.toml. Agents for a Sandbox go in its `tools` field, not here,
 # because they install inside the guest.
 [tools]
 shellcheck = "latest"
